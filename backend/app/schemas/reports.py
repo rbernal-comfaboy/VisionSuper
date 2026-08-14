@@ -1,0 +1,55 @@
+from pydantic import BaseModel
+from typing import Optional, List
+from uuid import UUID
+from datetime import datetime
+
+
+class HomologationCreate(BaseModel):
+    category: str
+    source_code: str
+    target_code: str
+    description: Optional[str] = None
+
+
+class HomologationResponse(BaseModel):
+    id: UUID
+    category: str
+    source_code: str
+    target_code: str
+    description: Optional[str] = None
+    is_active: bool
+
+    class Config:
+        from_attributes = True
+
+
+class ReportCreate(BaseModel):
+    template_report_id: UUID
+    period: str
+    raw_payload_snapshot: Optional[dict] = None
+    control_totals: Optional[dict] = {}
+
+
+class ReportResponse(BaseModel):
+    id: UUID
+    template_report_id: UUID
+    period: str
+    version: int
+    status: str
+    is_locked: bool
+    raw_payload_snapshot: Optional[dict] = None
+    xml_generated_path: Optional[str] = None
+    xml_signed_path: Optional[str] = None
+    hash_sha256: Optional[str] = None
+    control_totals: dict = {}
+    created_by_id: UUID
+    created_at: datetime
+    reported_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class ReportStatusUpdate(BaseModel):
+    status: str
+    reason: Optional[str] = None
