@@ -1,0 +1,46 @@
+from pydantic import BaseModel
+from typing import Optional, List, Dict, Any
+
+
+class RegulatoryFieldSpecResponse(BaseModel):
+    field_name: str
+    field_label: str
+    order_index: int
+    data_type: str
+    max_length: Optional[int] = None
+    is_required: bool
+    domain_category: Optional[str] = None
+    fk_field_of_report_code: Optional[str] = None
+    description: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class RegulatoryReportStructureResponse(BaseModel):
+    code: str
+    name: str
+    chapter: str
+    description: Optional[str] = None
+    fk_report_code: Optional[str] = None
+    fields: List[RegulatoryFieldSpecResponse] = []
+
+    class Config:
+        from_attributes = True
+
+
+class ValidateRecordsRequest(BaseModel):
+    report_code: str
+    records: List[Dict[str, Any]]
+
+
+class FieldValidationError(BaseModel):
+    row_index: int
+    field_name: str
+    message: str
+
+
+class ValidateRecordsResponse(BaseModel):
+    is_valid: bool
+    total_records: int
+    errors: List[FieldValidationError] = []

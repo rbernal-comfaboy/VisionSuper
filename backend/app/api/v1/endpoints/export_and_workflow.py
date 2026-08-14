@@ -21,6 +21,7 @@ from app.services.xml_builder_service import (
 )
 from app.services.pki_signer_service import sign_xml_document
 from app.services.workflow_engine import transition_report_state, get_workflow_status
+from app.services.regulatory_spec_service import validate_records_against_spec
 
 router = APIRouter(
     prefix="/workflow", tags=["Flujo de Aprobacion y Firmado"]
@@ -33,6 +34,18 @@ async def generate_xml_report(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    validation_errors = await validate_records_against_spec(
+        db, request.cod_archivo, request.records
+    )
+    if validation_errors:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": f"Los registros no cumplen las reglas de la Circular SSF para '{request.cod_archivo}'.",
+                "errors": validation_errors,
+            },
+        )
+
     filename = generate_official_filename(
         request.cod_caja, request.cod_archivo, request.periodo, request.anio
     )

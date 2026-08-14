@@ -25,6 +25,10 @@ from app.models.data_assistant import (
     EtlPipelineVersion,
     DataReport,
 )
+from app.models.regulatory_spec import (
+    RegulatoryReportStructure,
+    RegulatoryFieldSpec,
+)
 
 __all__ = [
     "Role",
@@ -44,4 +48,6 @@ __all__ = [
     "EtlPipeline",
     "EtlPipelineVersion",
     "DataReport",
+    "RegulatoryReportStructure",
+    "RegulatoryFieldSpec",
 ]

@@ -11,6 +11,7 @@ from app.services.xml_builder_service import (
     build_xml_tree,
 )
 from app.services.gse_client import GseClient
+from app.services.regulatory_spec_service import validate_records_against_spec
 
 
 def compute_sha256(content: str) -> str:
@@ -27,6 +28,16 @@ async def generate_unsigned(
     anio: str,
     records: list,
 ) -> dict:
+    validation_errors = await validate_records_against_spec(session, cod_archivo, records)
+    if validation_errors:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "message": f"Los registros no cumplen las reglas de la Circular SSF para '{cod_archivo}'.",
+                "errors": validation_errors,
+            },
+        )
+
     header_info = {
         "cod_caja": cod_caja,
         "periodo": periodo,
