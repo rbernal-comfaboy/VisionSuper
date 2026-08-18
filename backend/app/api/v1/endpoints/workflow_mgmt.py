@@ -12,7 +12,7 @@ from app.schemas.workflow_mgmt import (
     WorkflowResponse,
     WorkflowListResponse,
 )
-from app.services.auth_service import get_current_user
+from app.services.auth_service import get_current_user, get_current_admin
 
 router = APIRouter(
     prefix="/workflow-definitions", tags=["Gestion de Flujos (Workflow)"]
@@ -23,7 +23,7 @@ router = APIRouter(
 async def create_workflow(
     request: WorkflowCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     steps_config = {
         "steps": [s.model_dump() for s in request.steps],
@@ -90,7 +90,7 @@ async def update_workflow(
     workflow_id: str,
     request: WorkflowUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     fields = []
     params = {"wid": workflow_id}
@@ -137,7 +137,7 @@ async def update_workflow(
 async def delete_workflow(
     workflow_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     result = await db.execute(
         text("DELETE FROM workflow_definitions WHERE id = :wid RETURNING id"),

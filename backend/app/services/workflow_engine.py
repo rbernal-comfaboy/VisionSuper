@@ -16,12 +16,19 @@ VALID_TRANSITIONS = {
     "FIRMADO_DIRECTOR": ["REPORTADO"],
 }
 
+
+# Rol requerido para EJECUTAR la transicion hacia cada estado destino. Ej. para llegar a
+# EN_REVISION (el operador termina su borrador y lo manda a revisar) el rol requerido es
+# OPERADOR_AREA -- quien recibe/revisa despues es FIRMANTE, pero quien dispara ese paso es
+# quien preparo el reporte. DEVUELTO (rechazar y devolver a borrador) requiere FIRMANTE/ADMIN;
+# antes no tenia rol asignado y cualquier usuario autenticado podia rechazar un reporte.
 ROLE_PERMISSIONS = {
     "BORRADOR": ["OPERADOR_AREA", "ADMIN"],
-    "EN_REVISION": ["FIRMANTE", "ADMIN"],
+    "EN_REVISION": ["OPERADOR_AREA", "ADMIN"],
     "APROBADO_LIDER": ["FIRMANTE", "ADMIN"],
-    "FIRMADO_DIRECTOR": ["ADMIN"],
-    "REPORTADO": ["ADMIN"],
+    "FIRMADO_DIRECTOR": ["FIRMANTE", "ADMIN"],
+    "REPORTADO": ["FIRMANTE", "ADMIN"],
+    "DEVUELTO": ["FIRMANTE", "ADMIN"],
 }
 
 
@@ -119,27 +126,39 @@ async def transition_report_state(
         target_step = steps_map.get(target_state)
         if target_step and target_step.get("requires_signing"):
             requires_sign = True
+    if not config and target_state == "FIRMADO_DIRECTOR":
+        # Sin un WorkflowDefinition personalizado, este estado significa por su propio nombre
+        # que el reporte ya fue firmado -- se exige la firma tambien en este flujo por defecto,
+        # no solo cuando alguien configura un workflow a medida con "requires_signing".
+        requires_sign = True
 
     if requires_sign:
-        signing_method = getattr(report, "signing_method", None) or "sin_firma"
-        if signing_method in ("firma_local", "firma_nube_gse"):
+        # signing_service.py usa los valores reales 'none' | 'local' | 'cloud' al firmar
+        # (generate_unsigned / confirm_local_sign / init_cloud_sign). Antes este chequeo
+        # comparaba contra 'sin_firma' | 'firma_local' | 'firma_nube_gse', que esos servicios
+        # nunca escriben -- por lo que una firma real jamas habria sido reconocida aqui.
+        signing_method = getattr(report, "signing_method", None) or "none"
+        if signing_method in ("local", "cloud"):
             signed_content = getattr(report, "xml_signed_content", None)
             if not signed_content:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Esta transicion requiere firma digital. Complete el proceso de firma antes de continuar.",
                 )
-        elif signing_method != "sin_firma":
+        else:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Metodo de firma '{signing_method}' no soportado para esta transicion.",
+                detail="Esta transicion requiere firma digital. El reporte todavia no ha sido firmado.",
             )
 
     report.status = target_state
 
     if target_state in ("REPORTADO", "REPORTED"):
         report.is_locked = True
-        report.reported_at = datetime.now(timezone.utc)
+        # reported_at es DateTime sin timezone; datetime.now(timezone.utc) es aware y
+        # asyncpg rechaza mezclar aware/naive contra esa columna -- por eso REPORTADO,
+        # el ultimo paso del flujo, fallaba con un 500 siempre que se llegaba hasta aqui.
+        report.reported_at = datetime.utcnow()
 
     await session.commit()
     await session.refresh(report)

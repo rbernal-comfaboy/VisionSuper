@@ -16,7 +16,7 @@ from app.schemas.workflow_mgmt import (
     UserListResponse,
     UserListAllResponse,
 )
-from app.services.auth_service import get_current_user, get_password_hash
+from app.services.auth_service import get_current_user, get_current_admin, get_password_hash
 
 router = APIRouter(
     prefix="/admin", tags=["Administracion de Usuarios y Roles"]
@@ -29,7 +29,7 @@ router = APIRouter(
 async def create_role(
     request: RoleCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     result = await db.execute(
         text("""
@@ -89,7 +89,7 @@ async def update_role(
     role_id: str,
     request: RoleUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     fields = []
     params = {"rid": role_id}
@@ -128,7 +128,7 @@ async def update_role(
 async def delete_role(
     role_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     result = await db.execute(
         text("DELETE FROM roles WHERE id = :rid RETURNING id"),
@@ -146,7 +146,7 @@ async def delete_role(
 async def create_user(
     request: UserCreateRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     result = await db.execute(
         text("""
@@ -210,7 +210,7 @@ async def update_user(
     user_id: str,
     request: UserUpdateRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     fields = []
     params = {"uid": user_id}
@@ -246,7 +246,7 @@ async def update_user(
 async def delete_user(
     user_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     result = await db.execute(
         text("DELETE FROM users WHERE id = :uid RETURNING id"),
