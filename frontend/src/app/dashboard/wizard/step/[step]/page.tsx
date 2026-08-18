@@ -10,7 +10,7 @@ import {
   ShieldCheck, Settings, BarChart3,
 } from "lucide-react";
 import { DataGridWeb } from "@/components/DataGridWeb";
-import { columnConfigAPI, consolidationAPI, workflowAPI } from "@/lib/api";
+import { columnConfigAPI, consolidationAPI, workflowAPI, regulatorySpecAPI, wizardAPI } from "@/lib/api";
 import SigningPanel from "@/components/signing/SigningPanel";
 import type { ColumnValidation } from "@/types/column-config";
 
@@ -41,6 +41,7 @@ export default function WizardStepPage() {
 
   const [controlTotal, setControlTotal] = useState("1000000");
   const [file, setFile] = useState<File | null>(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [observations, setObservations] = useState("");
 
   useEffect(() => {
@@ -51,15 +52,36 @@ export default function WizardStepPage() {
 
   useEffect(() => {
     setStep(stepNum);
-    if (stepNum >= 3) loadColumnConfigs();
-  }, [stepNum]);
+    if (stepNum >= 2 && state.template_code) loadColumnConfigs();
+  }, [stepNum, state.template_code]);
 
   const loadColumnConfigs = async () => {
+    // Las columnas reales del reporte vienen del catalogo regulatorio (RegulatoryFieldSpec),
+    // que es el que tiene los campos oficiales de la circular (16/28/27 segun el reporte).
+    // El modulo generico "Column Config" (columnConfigAPI) es para personalizaciones
+    // adicionales por caja de compensacion, no para definir la estructura base del reporte.
     try {
-      const resp = await columnConfigAPI.getByTemplate(state.template_code);
-      setColumnConfigs(resp.data.columns);
+      const resp = await regulatorySpecAPI.getStructure(state.template_code);
+      const fields = resp.data?.fields || [];
+      if (fields.length === 0) throw new Error("Sin campos en el catalogo regulatorio");
+      const mapped: ColumnValidation[] = fields.map((f: any) => ({
+        field: f.field_name,
+        header_name: f.field_label,
+        data_type: f.data_type === "NUMERICO" ? "decimal" : f.data_type === "FECHA" ? "date" : "string",
+        required: f.is_required,
+        default_value: "",
+        validation: f.max_length
+          ? { type: "text_length", params: { max_length: f.max_length } }
+          : undefined,
+      }));
+      setColumnConfigs(mapped);
     } catch {
-      setColumnConfigs(FALLBACK_CONFIGS);
+      try {
+        const resp = await columnConfigAPI.getByTemplate(state.template_code);
+        setColumnConfigs(resp.data.columns);
+      } catch {
+        setColumnConfigs(FALLBACK_CONFIGS);
+      }
     }
   };
 
@@ -104,6 +126,23 @@ export default function WizardStepPage() {
       setError(e?.message || "Error al guardar paso");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleUploadFile = async () => {
+    if (!file) return;
+    setUploadingFile(true);
+    setError(null);
+    try {
+      const resp = await wizardAPI.parseFile(file);
+      const rows = (resp.data?.rows || []).map((row: any, i: number) => ({ id: Date.now() + i, ...row }));
+      setRowData([...state.rowData, ...rows]);
+      setSuccessMsg(`${rows.length} fila(s) cargadas desde '${file.name}'`);
+      setFile(null);
+    } catch (e: any) {
+      setError(e?.response?.data?.detail || "Error leyendo el archivo");
+    } finally {
+      setUploadingFile(false);
     }
   };
 
@@ -271,11 +310,22 @@ export default function WizardStepPage() {
         {stepNum === 3 && (
           <div className="space-y-5">
             <div className="flex gap-3">
-              <div className="flex-1 border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors cursor-pointer" onClick={() => document.getElementById("excel-input")?.click()}>
+              <div className="flex-1 border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors">
                 <input id="excel-input" type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-                <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <p className="text-sm text-slate-600 font-medium">Excel / CSV</p>
-                <p className="text-xs text-slate-400">{file ? file.name : "Click para subir archivo"}</p>
+                <div className="cursor-pointer" onClick={() => document.getElementById("excel-input")?.click()}>
+                  <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                  <p className="text-sm text-slate-600 font-medium">Excel / CSV</p>
+                  <p className="text-xs text-slate-400">{file ? file.name : "Click para seleccionar archivo"}</p>
+                </div>
+                {file && (
+                  <button
+                    onClick={handleUploadFile}
+                    disabled={uploadingFile}
+                    className="mt-3 w-full px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    {uploadingFile ? "Cargando..." : "Cargar a la grilla"}
+                  </button>
+                )}
               </div>
               <Link href="/dashboard/ingestion/external-db" className="flex-1 border-2 border-slate-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors">
                 <Database className="w-8 h-8 text-slate-400 mx-auto mb-2" />
@@ -288,7 +338,12 @@ export default function WizardStepPage() {
               <div className="flex justify-between items-center mb-2">
                 <h3 className="text-sm font-semibold text-slate-900">Captura Manual (Web Grid)</h3>
                 <div className="flex gap-2">
-                  <button onClick={() => setRowData([...state.rowData, { id: Date.now(), entidad: "", tipo_aporte: "1", num_afiliados: 0, aporte_total: 0, razon_social: "", nit: "" }])}
+                  <button
+                    onClick={() => {
+                      const newRow: Record<string, any> = { id: Date.now() };
+                      for (const c of columnConfigs) newRow[c.field] = c.default_value ?? "";
+                      setRowData([...state.rowData, newRow]);
+                    }}
                     className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50">+ Fila</button>
                   <button onClick={() => { if (state.rowData.length > 0) setRowData(state.rowData.slice(0, -1)) }}
                     className="px-3 py-1.5 border border-red-300 text-red-600 rounded-lg text-xs font-medium hover:bg-red-50">- Eliminar</button>

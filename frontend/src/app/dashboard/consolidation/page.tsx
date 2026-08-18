@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Boxes, Upload, CheckCircle2, XCircle, AlertTriangle, Layers, GitMerge,
   Loader2, RefreshCw, ChevronDown, ChevronRight, Database, Scale, Send, Filter,
-  FileSpreadsheet, FileCode, History,
+  FileSpreadsheet, FileCode, History, FileUp, Terminal, ListOrdered, ClipboardCheck, Pencil, Check, X,
 } from "lucide-react";
 import { regulatorySpecAPI, multiSourceAPI, signingAPI, dataAssistantAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ErrorBanner, ToastStack, type Toast } from "@/components/connector-ui";
@@ -53,6 +53,27 @@ export default function ConsolidationPage() {
   const [etlSourceLabel, setEtlSourceLabel] = useState("");
   const [ingestingEtl, setIngestingEtl] = useState(false);
 
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadSourceType, setUploadSourceType] = useState("");
+  const [uploadSourceLabel, setUploadSourceLabel] = useState("");
+  const [uploading, setUploading] = useState(false);
+
+  const [connections, setConnections] = useState<any[]>([]);
+  const [sqlConnectionId, setSqlConnectionId] = useState("");
+  const [sqlText, setSqlText] = useState("");
+  const [sqlSourceType, setSqlSourceType] = useState("");
+  const [sqlSourceLabel, setSqlSourceLabel] = useState("");
+  const [sqlIngesting, setSqlIngesting] = useState(false);
+
+  const [priorityRules, setPriorityRules] = useState<Record<string, string[]>>({});
+  const [savingPriority, setSavingPriority] = useState(false);
+
+  const [completionSummary, setCompletionSummary] = useState<any>(null);
+  const [loadingCompletion, setLoadingCompletion] = useState(false);
+  const [editingCell, setEditingCell] = useState<{ recordIdx: number; field: string } | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
   const [view, setView] = useState<any>(null);
   const [loadingView, setLoadingView] = useState(false);
   const [filterField, setFilterField] = useState("");
@@ -96,6 +117,10 @@ export default function ConsolidationPage() {
     dataAssistantAPI.pipelines().then((res) => {
       setPipelines((res.data || []).filter((p: any) => p.cache_table));
     }).catch(() => {});
+    dataAssistantAPI.connections().then((res) => {
+      const list = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.items) ? res.data.items : [];
+      setConnections(list);
+    }).catch(() => {});
   }, []);
 
   const structure = useMemo(() => structures.find((s) => s.code === reportCode) || null, [structures, reportCode]);
@@ -110,6 +135,10 @@ export default function ConsolidationPage() {
     setFilterValue("");
     setReconcileResult(null);
     setSubmitResult(null);
+    setCompletionSummary(null);
+    if (reportCode) {
+      multiSourceAPI.getPriorityRules(reportCode).then((res) => setPriorityRules(res.data || {})).catch(() => setPriorityRules({}));
+    }
   }, [reportCode]);
 
   const refreshHistory = async () => {
@@ -156,11 +185,24 @@ export default function ConsolidationPage() {
       setSources(srcRes.data);
       setCompleteness(compRes.data);
       setConsolidated(consRes.data);
-      await refreshView();
+      await Promise.all([refreshView(), refreshCompletionSummary()]);
     } catch (e: any) {
       pushToast("err", e?.response?.data?.detail || "Error consultando estado");
     } finally {
       setLoadingStatus(false);
+    }
+  };
+
+  const refreshCompletionSummary = async () => {
+    if (!reportCode || !period) return;
+    setLoadingCompletion(true);
+    try {
+      const res = await multiSourceAPI.getCompletionSummary(reportCode, period);
+      setCompletionSummary(res.data);
+    } catch {
+      setCompletionSummary(null);
+    } finally {
+      setLoadingCompletion(false);
     }
   };
 
@@ -297,6 +339,116 @@ export default function ConsolidationPage() {
     }
   };
 
+  const handleUploadFile = async () => {
+    if (!uploadFile) {
+      pushToast("err", "Selecciona un archivo (.xlsx, .csv o .xml)");
+      return;
+    }
+    if (!uploadSourceType.trim()) {
+      pushToast("err", "Indica un tipo de fuente (ej. CONTABLE, GENESYS_2001A)");
+      return;
+    }
+    setUploading(true);
+    try {
+      const res = await multiSourceAPI.ingestFromFile(reportCode, period, uploadSourceType, uploadSourceLabel, uploadFile);
+      pushToast("ok", `${res.data.inserted} registro(s) cargados desde '${uploadFile.name}'`);
+      setUploadFile(null);
+      refreshStatus();
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error cargando el archivo");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleIngestFromSql = async () => {
+    if (!sqlConnectionId) {
+      pushToast("err", "Selecciona una conexion");
+      return;
+    }
+    if (!sqlText.trim()) {
+      pushToast("err", "Escribe la consulta SQL");
+      return;
+    }
+    if (!sqlSourceType.trim()) {
+      pushToast("err", "Indica un tipo de fuente (ej. SQL_DIRECTA)");
+      return;
+    }
+    setSqlIngesting(true);
+    try {
+      const res = await multiSourceAPI.ingestFromSql(reportCode, period, {
+        source_type: sqlSourceType,
+        source_label: sqlSourceLabel || undefined,
+        connection_id: sqlConnectionId,
+        sql: sqlText,
+      });
+      pushToast("ok", `${res.data.inserted} registro(s) cargados desde la consulta SQL`);
+      refreshStatus();
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error ejecutando la consulta");
+    } finally {
+      setSqlIngesting(false);
+    }
+  };
+
+  const sourceTypesSeen: string[] = sources?.sources?.map((s: any) => s.source_type) || [];
+
+  const setFieldPriority = (fieldName: string, order: string[]) => {
+    setPriorityRules((p) => ({ ...p, [fieldName]: order }));
+  };
+
+  const toggleSourceInPriority = (fieldName: string, sourceType: string) => {
+    const current = priorityRules[fieldName] || [];
+    const next = current.includes(sourceType) ? current.filter((s) => s !== sourceType) : [...current, sourceType];
+    setFieldPriority(fieldName, next);
+  };
+
+  const handleSavePriority = async () => {
+    setSavingPriority(true);
+    try {
+      await multiSourceAPI.setPriorityRules(reportCode, priorityRules);
+      pushToast("ok", "Reglas de prioridad guardadas — se aplicaran en cada consolidacion de este reporte");
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error guardando las reglas de prioridad");
+    } finally {
+      setSavingPriority(false);
+    }
+  };
+
+  const startEditCell = (recordIdx: number, field: string, currentValue: any) => {
+    setEditingCell({ recordIdx, field });
+    setEditValue(currentValue != null ? String(currentValue) : "");
+  };
+
+  const handleSaveManualEdit = async () => {
+    if (!editingCell || keyFields.length === 0) {
+      pushToast("err", "Define primero los campos llave en 'Consolidar y cruzar' para poder ubicar el registro");
+      return;
+    }
+    const record = view?.records?.[editingCell.recordIdx]?.data;
+    if (!record) return;
+    const keyValues: Record<string, any> = {};
+    for (const kf of keyFields) keyValues[kf] = record[kf];
+
+    setSavingEdit(true);
+    try {
+      await multiSourceAPI.manualOverride(reportCode, period, {
+        key_fields: keyFields,
+        key_values: keyValues,
+        field_name: editingCell.field,
+        value: editValue,
+      });
+      await multiSourceAPI.consolidate(reportCode, period, keyFields);
+      pushToast("ok", `Campo '${editingCell.field}' corregido y re-consolidado`);
+      setEditingCell(null);
+      refreshStatus();
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error guardando la correccion manual");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const toggleKeyField = (name: string) => {
     setKeyFields((kf) => (kf.includes(name) ? kf.filter((f) => f !== name) : [...kf, name]));
   };
@@ -388,6 +540,73 @@ export default function ConsolidationPage() {
               className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 disabled:opacity-50"
             >
               {ingesting ? <Spinner /> : <Upload className="w-4 h-4" />} Cargar registros
+            </button>
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-slate-100">
+            <p className="text-xs font-semibold text-slate-500 uppercase mb-2 flex items-center gap-1.5">
+              <FileUp className="w-3.5 h-3.5" /> O subir un archivo (Excel, CSV o XML)
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Tipo de fuente">
+                <input className={inputCls} value={uploadSourceType} onChange={(e) => setUploadSourceType(e.target.value)} placeholder="CONTABLE" />
+              </Field>
+              <Field label="Etiqueta (opcional)">
+                <input className={inputCls} value={uploadSourceLabel} onChange={(e) => setUploadSourceLabel(e.target.value)} placeholder="Reporte contable Excel" />
+              </Field>
+              <Field label="Archivo" className="col-span-2">
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv,.xml"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  className="block w-full text-sm text-slate-500"
+                />
+              </Field>
+            </div>
+            <button
+              onClick={handleUploadFile}
+              disabled={uploading}
+              className="w-full mt-2 flex items-center justify-center gap-2 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50"
+            >
+              {uploading ? <Spinner /> : <FileUp className="w-4 h-4" />} Subir archivo
+            </button>
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-slate-100">
+            <p className="text-xs font-semibold text-slate-500 uppercase mb-2 flex items-center gap-1.5">
+              <Terminal className="w-3.5 h-3.5" /> O ejecutar una consulta SQL
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Conexion" className="col-span-2">
+                <select className={inputCls} value={sqlConnectionId} onChange={(e) => setSqlConnectionId(e.target.value)}>
+                  <option value="">Seleccionar...</option>
+                  {connections.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name} ({c.connector_type})</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Tipo de fuente">
+                <input className={inputCls} value={sqlSourceType} onChange={(e) => setSqlSourceType(e.target.value)} placeholder="SQL_DIRECTA" />
+              </Field>
+              <Field label="Etiqueta (opcional)">
+                <input className={inputCls} value={sqlSourceLabel} onChange={(e) => setSqlSourceLabel(e.target.value)} placeholder="Empresas faltantes" />
+              </Field>
+              <Field label="Consulta SQL" className="col-span-2">
+                <textarea
+                  className={inputCls + " font-mono text-xs"}
+                  rows={4}
+                  value={sqlText}
+                  onChange={(e) => setSqlText(e.target.value)}
+                  placeholder="SELECT nit AS numero_identificacion, razon_social AS nombre FROM empresas WHERE ..."
+                />
+              </Field>
+            </div>
+            <button
+              onClick={handleIngestFromSql}
+              disabled={sqlIngesting}
+              className="w-full mt-2 flex items-center justify-center gap-2 px-4 py-2 bg-cyan-600 text-white rounded-lg text-sm font-medium hover:bg-cyan-700 disabled:opacity-50"
+            >
+              {sqlIngesting ? <Spinner /> : <Terminal className="w-4 h-4" />} Ejecutar y cargar
             </button>
           </div>
 
@@ -509,6 +728,48 @@ export default function ConsolidationPage() {
             </button>
           ))}
         </div>
+        {sourceTypesSeen.length > 0 && (
+          <div className="mb-4 border border-slate-200 rounded-lg p-3">
+            <p className="text-xs font-semibold text-slate-500 uppercase mb-2 flex items-center gap-1.5">
+              <ListOrdered className="w-3.5 h-3.5" /> Prioridad por campo (que fuente manda si hay conflicto)
+            </p>
+            <p className="text-xs text-slate-400 mb-2">
+              Ej.: 'aporte_total_mensual' solo desde CONTABLE. Se guarda una vez y se aplica en cada consolidacion futura.
+            </p>
+            <div className="max-h-56 overflow-y-auto space-y-2">
+              {structure?.fields.map((f) => (
+                <div key={f.field_name} className="flex items-center gap-2 text-xs">
+                  <span className="w-44 truncate text-slate-600">{f.field_label}</span>
+                  <div className="flex flex-wrap gap-1">
+                    {sourceTypesSeen.map((st) => {
+                      const order = priorityRules[f.field_name] || [];
+                      const idx = order.indexOf(st);
+                      return (
+                        <button
+                          key={st}
+                          onClick={() => toggleSourceInPriority(f.field_name, st)}
+                          className={`px-2 py-0.5 rounded-full border text-[11px] ${
+                            idx >= 0 ? "bg-violet-600 text-white border-violet-600" : "bg-white text-slate-500 border-slate-300"
+                          }`}
+                          title={idx >= 0 ? `Prioridad ${idx + 1}` : "Sin usar"}
+                        >
+                          {st}{idx >= 0 ? ` #${idx + 1}` : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={handleSavePriority}
+              disabled={savingPriority}
+              className="mt-2 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-violet-100 text-violet-700 hover:bg-violet-200"
+            >
+              {savingPriority ? <Spinner /> : <ListOrdered className="w-3.5 h-3.5" />} Guardar reglas de prioridad
+            </button>
+          </div>
+        )}
         <button
           onClick={handleConsolidate}
           disabled={consolidating}
@@ -567,6 +828,40 @@ export default function ConsolidationPage() {
         )}
       </div>
 
+      {completionSummary && completionSummary.total > 0 && (
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-orange-50 flex items-center justify-center">
+              <ClipboardCheck className="w-5 h-5 text-orange-600" />
+            </div>
+            <h3 className="text-lg font-semibold text-slate-900">Avance del diligenciamiento</h3>
+          </div>
+          <p className="text-sm text-slate-600 mb-3">
+            <strong>{completionSummary.complete}</strong> de <strong>{completionSummary.total}</strong> registros completos —{" "}
+            <strong className={completionSummary.incomplete > 0 ? "text-amber-600" : "text-emerald-600"}>
+              {completionSummary.incomplete}
+            </strong>{" "}
+            con campos faltantes.
+          </p>
+          {completionSummary.incomplete_records.length > 0 && (
+            <div className="max-h-64 overflow-y-auto space-y-1.5">
+              {completionSummary.incomplete_records.map((r: any, idx: number) => (
+                <div key={idx} className="border border-amber-200 bg-amber-50 rounded-lg p-2 text-xs">
+                  <p className="font-medium text-slate-700 mb-1">
+                    {Object.entries(r.record).filter(([, v]) => v).slice(0, 3).map(([k, v]: any) => `${k}=${v}`).join("  ·  ")}
+                  </p>
+                  <ul className="text-amber-700 space-y-0.5">
+                    {r.missing_fields.map((mf: any, i: number) => (
+                      <li key={i}>• {mf.message}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
@@ -574,6 +869,9 @@ export default function ConsolidationPage() {
           </div>
           <h3 className="text-lg font-semibold text-slate-900">Ver y verificar</h3>
         </div>
+        <p className="text-xs text-slate-400 mb-2">
+          Haz clic en una celda vacia o con error para completarla a mano (requiere haber definido los campos llave arriba).
+        </p>
         <div className="flex flex-wrap items-end gap-3 mb-4">
           <Field label="Filtrar por campo" className="w-56">
             <select className={inputCls} value={filterField} onChange={(e) => setFilterField(e.target.value)}>
@@ -642,11 +940,44 @@ export default function ConsolidationPage() {
                           <XCircle className="w-3.5 h-3.5 text-red-500" />
                         )}
                       </td>
-                      {structure?.fields.slice(0, 6).map((f) => (
-                        <td key={f.field_name} className="px-2 py-1.5 text-slate-600 whitespace-nowrap">
-                          {r.data[f.field_name] != null ? String(r.data[f.field_name]) : ""}
-                        </td>
-                      ))}
+                      {structure?.fields.slice(0, 6).map((f) => {
+                        const isEditing = editingCell?.recordIdx === idx && editingCell.field === f.field_name;
+                        const value = r.data[f.field_name];
+                        const hasFieldError = (r.errors || []).some((e: any) => e.field_name === f.field_name);
+                        if (isEditing) {
+                          return (
+                            <td key={f.field_name} className="px-2 py-1">
+                              <div className="flex items-center gap-1">
+                                <input
+                                  autoFocus
+                                  className="border border-violet-300 rounded px-1 py-0.5 text-xs w-24"
+                                  value={editValue}
+                                  onChange={(e) => setEditValue(e.target.value)}
+                                  onKeyDown={(e) => e.key === "Enter" && handleSaveManualEdit()}
+                                />
+                                <button onClick={handleSaveManualEdit} disabled={savingEdit} className="text-emerald-600">
+                                  {savingEdit ? <Spinner /> : <Check className="w-3.5 h-3.5" />}
+                                </button>
+                                <button onClick={() => setEditingCell(null)} className="text-slate-400">
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          );
+                        }
+                        return (
+                          <td
+                            key={f.field_name}
+                            onClick={() => startEditCell(idx, f.field_name, value)}
+                            className={`px-2 py-1.5 whitespace-nowrap cursor-pointer group ${
+                              hasFieldError || value == null || value === "" ? "text-amber-600 bg-amber-50/50" : "text-slate-600"
+                            }`}
+                          >
+                            {value != null ? String(value) : <span className="italic text-slate-300">vacio</span>}
+                            <Pencil className="w-2.5 h-2.5 inline ml-1 opacity-0 group-hover:opacity-60" />
+                          </td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>

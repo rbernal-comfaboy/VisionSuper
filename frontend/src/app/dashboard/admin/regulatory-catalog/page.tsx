@@ -117,6 +117,7 @@ function FieldRow({
     try {
       await regulatorySpecAPI.updateField(reportCode, field.field_name, {
         field_label: local.field_label,
+        xml_tag: local.xml_tag || null,
         data_type: local.data_type,
         max_length: local.max_length ? Number(local.max_length) : null,
         is_required: local.is_required,
@@ -144,6 +145,14 @@ function FieldRow({
       <td className="px-2 py-1.5 text-xs text-slate-400 font-mono">{field.field_name}</td>
       <td className="px-2 py-1.5">
         <input className={inputCls + " text-xs py-1"} value={local.field_label} onChange={(e) => setLocal({ ...local, field_label: e.target.value })} />
+      </td>
+      <td className="px-2 py-1.5">
+        <input
+          className={inputCls + " text-xs py-1 font-mono"}
+          value={local.xml_tag || ""}
+          onChange={(e) => setLocal({ ...local, xml_tag: e.target.value.toUpperCase() })}
+          placeholder="TAG_XML_SSF"
+        />
       </td>
       <td className="px-2 py-1.5">
         <select className={inputCls + " text-xs py-1"} value={local.data_type} onChange={(e) => setLocal({ ...local, data_type: e.target.value })}>
@@ -308,6 +317,7 @@ export default function RegulatoryCatalogPage() {
                         <tr>
                           <th className="text-left px-2 py-1">Campo</th>
                           <th className="text-left px-2 py-1">Etiqueta</th>
+                          <th className="text-left px-2 py-1">Etiqueta XML</th>
                           <th className="text-left px-2 py-1">Tipo</th>
                           <th className="text-left px-2 py-1">Long. max</th>
                           <th className="text-left px-2 py-1">Tabla de dominio</th>

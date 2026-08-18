@@ -47,6 +47,36 @@ CROSS_REFERENCE_RULES: Dict[str, List[Dict[str, Any]]] = {
 }
 
 
+async def _apply_homologations(
+    session: AsyncSession, structure, record: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Traduce codigos crudos a los codigos vigentes de master_homologations antes de
+    guardar el registro, para los campos que tengan domain_category. Si el valor ya es un
+    target_code valido, o no coincide con ningun source_code conocido, se deja tal cual
+    (nunca se inventa un codigo -- queda para revision/edicion manual)."""
+    domain_fields = [f for f in structure.fields if f.domain_category]
+    if not domain_fields:
+        return record
+
+    out = dict(record)
+    for field in domain_fields:
+        value = out.get(field.field_name)
+        if value in (None, ""):
+            continue
+        str_value = str(value)
+        result = await session.execute(
+            text(
+                "SELECT target_code FROM master_homologations "
+                "WHERE category = :cat AND source_code = :code AND is_active = TRUE LIMIT 1"
+            ),
+            {"cat": field.domain_category, "code": str_value},
+        )
+        target = result.scalar_one_or_none()
+        if target and target != str_value:
+            out[field.field_name] = target
+    return out
+
+
 async def ingest_source_records(
     session: AsyncSession,
     report_code: str,
@@ -59,6 +89,8 @@ async def ingest_source_records(
     structure = await get_report_structure(session, report_code)
     if structure is None:
         raise HTTPException(404, f"No existe especificacion regulatoria para '{report_code}'")
+
+    records = [await _apply_homologations(session, structure, r) for r in records]
 
     for record in records:
         await session.execute(
@@ -142,11 +174,60 @@ async def get_completeness(session: AsyncSession, report_code: str, period: str)
     }
 
 
+async def get_priority_rules(session: AsyncSession, report_code: str) -> Dict[str, List[str]]:
+    result = await session.execute(
+        text("SELECT field_name, priority_order FROM field_source_priority WHERE report_code = :rc"),
+        {"rc": report_code},
+    )
+    return {r[0]: r[1] for r in result.all()}
+
+
+async def set_priority_rules(
+    session: AsyncSession, report_code: str, rules: Dict[str, List[str]]
+) -> Dict[str, Any]:
+    structure = await get_report_structure(session, report_code)
+    if structure is None:
+        raise HTTPException(404, f"No existe especificacion regulatoria para '{report_code}'")
+    valid_field_names = {f.field_name for f in structure.fields}
+    for field_name in rules:
+        if field_name not in valid_field_names:
+            raise HTTPException(400, f"'{field_name}' no es un campo valido de '{report_code}'")
+
+    for field_name, order in rules.items():
+        await session.execute(
+            text(
+                """
+                INSERT INTO field_source_priority (id, report_code, field_name, priority_order, updated_at)
+                VALUES (:id, :report_code, :field_name, CAST(:priority_order AS JSONB), now())
+                ON CONFLICT (report_code, field_name)
+                DO UPDATE SET priority_order = CAST(:priority_order AS JSONB), updated_at = now()
+                """
+            ),
+            {
+                "id": str(uuid.uuid4()),
+                "report_code": report_code,
+                "field_name": field_name,
+                "priority_order": json.dumps(order),
+            },
+        )
+    await session.commit()
+    return await get_priority_rules(session, report_code)
+
+
 def _resolve_field_value(
     field_name: str,
     records_for_key: List[Dict[str, Any]],
     priority_rules: Dict[str, List[str]],
 ) -> Any:
+    # Una correccion manual (source_type "MANUAL") siempre gana, independientemente de si el
+    # campo tiene reglas de prioridad configuradas -- es la fuente mas confiable por definicion
+    # (alguien la reviso a mano) y no debe perderse en la proxima re-consolidacion.
+    for r in records_for_key:
+        if r["source_type"] == "MANUAL":
+            val = r["record_data"].get(field_name)
+            if val not in (None, ""):
+                return val
+
     priority = priority_rules.get(field_name)
     if priority:
         by_source = {r["source_type"]: r["record_data"].get(field_name) for r in records_for_key}
@@ -173,7 +254,8 @@ async def consolidate(
         raise HTTPException(404, f"No existe especificacion regulatoria para '{report_code}'")
 
     valid_field_names = {f.field_name for f in structure.fields}
-    priority_rules = priority_rules or {}
+    if priority_rules is None:
+        priority_rules = await get_priority_rules(session, report_code)
 
     for key_field in key_fields:
         if key_field not in valid_field_names:
@@ -320,6 +402,108 @@ async def ingest_from_duckdb_table(
     records = df.to_dict(orient="records")
     if not records:
         raise HTTPException(400, f"La tabla '{cache_table}' no tiene filas")
+
+    return await ingest_source_records(session, report_code, period, source_type, source_label, records, user)
+
+
+async def ingest_from_sql(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    source_type: str,
+    source_label: Optional[str],
+    connection_id: str,
+    sql: str,
+    user: User,
+) -> Dict[str, Any]:
+    """Ejecuta una consulta SQL puntual contra una conexion ya guardada (misma que usa ETL
+    Visual) y registra el resultado como una fuente mas -- para el caso de "faltan empresas,
+    se consulta la base de datos" sin tener que armar un pipeline visual completo para una
+    consulta de una sola vez."""
+    from app.models.data_assistant import DataConnection
+    from app.services import connector_service
+
+    connection = await session.get(DataConnection, connection_id)
+    if connection is None or not connection.is_active:
+        raise HTTPException(404, f"No existe la conexion '{connection_id}'")
+
+    config = {**connection.config, "sql": sql}
+    try:
+        df = await connector_service.extract_data(connection.connector_type, config)
+    except Exception as e:
+        raise HTTPException(400, f"Error ejecutando la consulta: {e}")
+
+    records = df.to_dict(orient="records")
+    if not records:
+        raise HTTPException(400, "La consulta no devolvio filas")
+
+    return await ingest_source_records(session, report_code, period, source_type, source_label, records, user)
+
+
+def _parse_excel_records(content: bytes) -> List[Dict[str, Any]]:
+    from openpyxl import load_workbook
+    import io
+
+    wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    ws = wb[wb.sheetnames[0]]
+    rows = ws.iter_rows(values_only=True)
+    header = [str(h).strip() for h in next(rows) if h is not None]
+    records = []
+    for row in rows:
+        if row is None or all(v is None for v in row):
+            continue
+        record = {header[i]: row[i] for i in range(len(header)) if i < len(row)}
+        records.append(record)
+    return records
+
+
+def _parse_csv_records(content: bytes) -> List[Dict[str, Any]]:
+    import csv
+    import io
+
+    text_content = content.decode("utf-8-sig")
+    delimiter = ";" if text_content.split("\n", 1)[0].count(";") >= text_content.split("\n", 1)[0].count(",") else ","
+    reader = csv.DictReader(io.StringIO(text_content), delimiter=delimiter)
+    return [dict(row) for row in reader]
+
+
+def _parse_xml_records(content: bytes) -> List[Dict[str, Any]]:
+    import xml.etree.ElementTree as ET
+
+    from app.services.regulatory_spec_service import _find_record_elements
+
+    root = ET.fromstring(content)
+    record_elements = _find_record_elements(root)
+    records = []
+    for el in record_elements:
+        records.append({child.tag: (child.text or "").strip() for child in el})
+    return records
+
+
+async def ingest_from_file(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    source_type: str,
+    source_label: Optional[str],
+    filename: str,
+    content: bytes,
+    user: User,
+) -> Dict[str, Any]:
+    """Sube un archivo (Excel/CSV/XML) directamente como fuente, sin tener que pegar JSON a
+    mano -- mismo camino de ingest_source_records despues de convertir el archivo a filas."""
+    lower = filename.lower()
+    if lower.endswith((".xlsx", ".xls")):
+        records = _parse_excel_records(content)
+    elif lower.endswith(".csv"):
+        records = _parse_csv_records(content)
+    elif lower.endswith(".xml"):
+        records = _parse_xml_records(content)
+    else:
+        raise HTTPException(400, f"Formato de archivo no soportado: '{filename}' (use .xlsx, .csv o .xml)")
+
+    if not records:
+        raise HTTPException(400, f"El archivo '{filename}' no contiene filas de datos")
 
     return await ingest_source_records(session, report_code, period, source_type, source_label, records, user)
 
@@ -589,6 +773,79 @@ async def download_report_excel(session: AsyncSession, report_id: str) -> Dict[s
     content = build_report_excel(data["report_code"], data["records"], data["field_specs"])
     filename = f"{data['report_code']}_{data['period']}.xlsx".replace("/", "-")
     return {"content": content, "filename": filename}
+
+
+async def manual_override(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    key_fields: List[str],
+    key_values: Dict[str, Any],
+    field_name: str,
+    value: Any,
+    user: User,
+) -> Dict[str, Any]:
+    """Completa/corrige un campo de un registro puntual (identificado por su clave de cruce,
+    ej. tipo+numero de identificacion) sin tener que re-subir todo un archivo. Se guarda como
+    un registro sintetico mas en staging_raw_records con source_type='MANUAL', que
+    _resolve_field_value siempre prioriza -- por eso sobrevive a futuras re-consolidaciones.
+    No consolida automaticamente: el llamador debe volver a invocar /consolidate para que el
+    cambio se refleje en staging_consolidated."""
+    structure = await get_report_structure(session, report_code)
+    if structure is None:
+        raise HTTPException(404, f"No existe especificacion regulatoria para '{report_code}'")
+    valid_field_names = {f.field_name for f in structure.fields}
+    if field_name not in valid_field_names:
+        raise HTTPException(400, f"'{field_name}' no es un campo valido de '{report_code}'")
+    for kf in key_fields:
+        if kf not in valid_field_names:
+            raise HTTPException(400, f"'{kf}' (clave) no es un campo valido de '{report_code}'")
+        if kf not in key_values:
+            raise HTTPException(400, f"Falta el valor de la clave '{kf}'")
+
+    record = {**key_values, field_name: value}
+    return await ingest_source_records(session, report_code, period, "MANUAL", f"Correccion manual de {user.email}", [record], user)
+
+
+async def get_completion_summary(session: AsyncSession, report_code: str, period: str) -> Dict[str, Any]:
+    """Resumen de avance del diligenciamiento: cuantos registros consolidados estan 100%
+    completos vs cuantos tienen campos faltantes/invalidos, y el detalle de que falta en cada
+    uno -- reformatea lo que consolidate() ya calculo y guardo en validation_errors, sin
+    volver a validar nada."""
+    result = await session.execute(
+        text(
+            "SELECT data_payload, is_valid, validation_errors FROM staging_consolidated "
+            "WHERE report_code = :report_code AND period = :period"
+        ),
+        {"report_code": report_code, "period": period},
+    )
+    rows = result.all()
+
+    incomplete = []
+    for r in rows:
+        data, is_valid, errors = r[0], r[1], r[2]
+        if is_valid:
+            continue
+        incomplete.append(
+            {
+                "record": data,
+                "missing_fields": [
+                    {"field_name": e["field_name"], "message": e["message"]}
+                    for e in (errors or [])
+                ],
+            }
+        )
+
+    total = len(rows)
+    complete = sum(1 for r in rows if r[1])
+    return {
+        "report_code": report_code,
+        "period": period,
+        "total": total,
+        "complete": complete,
+        "incomplete": total - complete,
+        "incomplete_records": incomplete,
+    }
 
 
 async def list_report_history(session: AsyncSession, report_code: str) -> Dict[str, Any]:

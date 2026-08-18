@@ -44,6 +44,7 @@ class RegulatoryFieldSpec(Base):
     )
     field_name: Mapped[str] = mapped_column(String(100), nullable=False)
     field_label: Mapped[str] = mapped_column(String(255), nullable=False)
+    xml_tag: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     order_index: Mapped[int] = mapped_column(Integer, default=0)
     data_type: Mapped[str] = mapped_column(String(20), nullable=False)
     max_length: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)

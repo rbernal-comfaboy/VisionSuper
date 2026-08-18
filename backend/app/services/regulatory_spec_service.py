@@ -208,6 +208,7 @@ async def import_structure_from_xml(
                 report_code=code,
                 field_name=tag,
                 field_label=_humanize(tag),
+                xml_tag=tag,
                 order_index=idx,
                 data_type="NUMERICO" if is_numeric else "ALFANUMERICO",
                 max_length=(max_len * 2) if max_len else None,
@@ -243,6 +244,7 @@ async def add_field(session: AsyncSession, report_code: str, field_data: Dict[st
         report_code=report_code,
         field_name=field_data["field_name"],
         field_label=field_data["field_label"],
+        xml_tag=field_data.get("xml_tag"),
         order_index=field_data.get("order_index") or next_order,
         data_type=field_data.get("data_type", "ALFANUMERICO"),
         max_length=field_data.get("max_length"),
@@ -271,7 +273,7 @@ async def update_field(
         raise HTTPException(404, f"El campo '{field_name}' no existe en '{report_code}'")
 
     for attr in (
-        "field_label", "order_index", "data_type", "max_length",
+        "field_label", "xml_tag", "order_index", "data_type", "max_length",
         "is_required", "domain_category", "fk_field_of_report_code", "description",
     ):
         if attr in field_data and field_data[attr] is not None:

@@ -5,6 +5,7 @@ from typing import Optional, List, Dict, Any
 class RegulatoryFieldSpecResponse(BaseModel):
     field_name: str
     field_label: str
+    xml_tag: Optional[str] = None
     order_index: int
     data_type: str
     max_length: Optional[int] = None
@@ -57,6 +58,7 @@ class ImportXmlRequest(BaseModel):
 class FieldSpecCreate(BaseModel):
     field_name: str
     field_label: str
+    xml_tag: Optional[str] = None
     order_index: Optional[int] = None
     data_type: str = "ALFANUMERICO"
     max_length: Optional[int] = None
@@ -68,6 +70,7 @@ class FieldSpecCreate(BaseModel):
 
 class FieldSpecUpdate(BaseModel):
     field_label: Optional[str] = None
+    xml_tag: Optional[str] = None
     order_index: Optional[int] = None
     data_type: Optional[str] = None
     max_length: Optional[int] = None

@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,7 +9,10 @@ from app.models.auth_and_templates import User
 from app.schemas.multi_source_ingestion import (
     ConsolidateRequest,
     IngestFromEtlRequest,
+    IngestFromSqlRequest,
     IngestSourceRequest,
+    ManualOverrideRequest,
+    PriorityRulesRequest,
     ReconcileRequest,
     SubmitToWorkflowRequest,
 )
@@ -70,6 +73,79 @@ async def get_consolidated(
     current_user: User = Depends(get_current_user),
 ):
     return await svc.list_consolidated(db, report_code, period)
+
+
+@router.post("/sources/upload/{report_code}/{period}")
+async def ingest_from_file(
+    report_code: str,
+    period: str,
+    source_type: str = Form(...),
+    source_label: Optional[str] = Form(None),
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    content = await file.read()
+    return await svc.ingest_from_file(
+        db, report_code, period, source_type, source_label, file.filename, content, current_user,
+    )
+
+
+@router.post("/sources-from-sql/{report_code}/{period}")
+async def ingest_from_sql(
+    report_code: str,
+    period: str,
+    request: IngestFromSqlRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.ingest_from_sql(
+        db, report_code, period, request.source_type, request.source_label,
+        request.connection_id, request.sql, current_user,
+    )
+
+
+@router.post("/manual-override/{report_code}/{period}")
+async def manual_override(
+    report_code: str,
+    period: str,
+    request: ManualOverrideRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.manual_override(
+        db, report_code, period, request.key_fields, request.key_values,
+        request.field_name, request.value, current_user,
+    )
+
+
+@router.get("/completion-summary/{report_code}/{period}")
+async def completion_summary(
+    report_code: str,
+    period: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.get_completion_summary(db, report_code, period)
+
+
+@router.get("/priority-rules/{report_code}")
+async def get_priority_rules(
+    report_code: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.get_priority_rules(db, report_code)
+
+
+@router.put("/priority-rules/{report_code}")
+async def set_priority_rules(
+    report_code: str,
+    request: PriorityRulesRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.set_priority_rules(db, report_code, request.rules)
 
 
 @router.post("/sources-from-etl/{report_code}/{period}")

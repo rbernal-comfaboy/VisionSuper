@@ -1,7 +1,8 @@
+import json
 from typing import Optional, Dict, Any
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
@@ -11,6 +12,10 @@ from app.models.auth_and_templates import User
 from app.models.reports_and_homologation import GeneratedReportRepository
 from app.services.auth_service import get_current_user
 from app.services.workflow_engine import transition_report_state
+from app.services.multi_source_consolidation_service import (
+    _parse_csv_records,
+    _parse_excel_records,
+)
 
 router = APIRouter(prefix="/wizard", tags=["Wizard de Diligenciamiento"])
 
@@ -59,7 +64,7 @@ async def wizard_init(
                  workflow_definition_id)
             VALUES
                 (:tpl_id, :tpl_code, :per, 'BORRADOR', false,
-                 1, 0, :meta::jsonb, :user_id,
+                 1, 0, CAST(:meta AS JSONB), :user_id,
                  :wf_id)
             RETURNING id
         """),
@@ -67,13 +72,13 @@ async def wizard_init(
             "tpl_id": template_report_id,
             "tpl_code": request.template_code,
             "per": periodo_completo,
-            "meta": {
+            "meta": json.dumps({
                 "cod_caja": request.cod_caja,
                 "cod_archivo": request.cod_archivo,
                 "template_code": request.template_code,
                 "periodo": request.periodo,
                 "anio": request.anio,
-            },
+            }),
             "user_id": current_user.id,
             "wf_id": workflow_id,
         },
@@ -152,13 +157,13 @@ async def wizard_save_step(
             UPDATE generated_report_repository
             SET wizard_step = :step,
                 wizard_progress = :prog,
-                raw_payload_snapshot = :data::jsonb
+                raw_payload_snapshot = CAST(:data AS JSONB)
             WHERE id = :wid
         """),
         {
             "step": step,
             "prog": progreso,
-            "data": request.data,
+            "data": json.dumps(request.data),
             "wid": wizard_id,
         },
     )
@@ -200,6 +205,29 @@ async def wizard_finish(
         "progreso": 100,
         "message": "Reporte enviado a aprobacion correctamente",
     }
+
+
+@router.post("/parse-file")
+async def wizard_parse_file(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    """Convierte un Excel/CSV a filas (lista de dict) para precargar la grilla del Paso 3 del
+    wizard. Solo parsea -- no guarda nada en la base de datos (a diferencia de
+    /multi-source/sources/upload, que ademas registra la fuente en staging_raw_records)."""
+    content = await file.read()
+    lower = file.filename.lower()
+    if lower.endswith((".xlsx", ".xls")):
+        records = _parse_excel_records(content)
+    elif lower.endswith(".csv"):
+        records = _parse_csv_records(content)
+    else:
+        raise HTTPException(400, f"Formato no soportado: '{file.filename}' (use .xlsx o .csv)")
+
+    if not records:
+        raise HTTPException(400, f"El archivo '{file.filename}' no contiene filas de datos")
+
+    return {"rows": records, "count": len(records)}
 
 
 @router.get("/{wizard_id}/progress")

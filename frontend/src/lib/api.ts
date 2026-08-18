@@ -91,6 +91,13 @@ export const wizardAPI = {
   finish: (wizardId: string, observations?: string) =>
     api.post(`/wizard/${wizardId}/finish`, { observations }),
   progress: (wizardId: string) => api.get(`/wizard/${wizardId}/progress`),
+  parseFile: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api.post("/wizard/parse-file", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
 };
 
 export const reportHistoryAPI = {
@@ -230,6 +237,24 @@ export const multiSourceAPI = {
   downloadExcel: (reportId: string) =>
     api.get(`/multi-source/download-excel/${reportId}`, { responseType: "blob" }),
   getHistory: (reportCode: string) => api.get(`/multi-source/history/${reportCode}`),
+  ingestFromFile: (reportCode: string, period: string, sourceType: string, sourceLabel: string, file: File) => {
+    const form = new FormData();
+    form.append("source_type", sourceType);
+    if (sourceLabel) form.append("source_label", sourceLabel);
+    form.append("file", file);
+    return api.post(`/multi-source/sources/upload/${reportCode}/${period}`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  ingestFromSql: (reportCode: string, period: string, data: { source_type: string; source_label?: string; connection_id: string; sql: string }) =>
+    api.post(`/multi-source/sources-from-sql/${reportCode}/${period}`, data),
+  manualOverride: (reportCode: string, period: string, data: { key_fields: string[]; key_values: any; field_name: string; value: any }) =>
+    api.post(`/multi-source/manual-override/${reportCode}/${period}`, data),
+  getCompletionSummary: (reportCode: string, period: string) =>
+    api.get(`/multi-source/completion-summary/${reportCode}/${period}`),
+  getPriorityRules: (reportCode: string) => api.get(`/multi-source/priority-rules/${reportCode}`),
+  setPriorityRules: (reportCode: string, rules: Record<string, string[]>) =>
+    api.put(`/multi-source/priority-rules/${reportCode}`, { rules }),
 };
 
 export const templateReportsAPI = {

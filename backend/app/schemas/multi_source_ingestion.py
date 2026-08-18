@@ -31,3 +31,21 @@ class SubmitToWorkflowRequest(BaseModel):
     cod_caja: str
     anio: str
     periodo_mm: str
+
+
+class IngestFromSqlRequest(BaseModel):
+    source_type: str
+    source_label: Optional[str] = None
+    connection_id: str
+    sql: str
+
+
+class ManualOverrideRequest(BaseModel):
+    key_fields: List[str]
+    key_values: Dict[str, Any]
+    field_name: str
+    value: Any
+
+
+class PriorityRulesRequest(BaseModel):
+    rules: Dict[str, List[str]]
