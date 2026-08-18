@@ -81,7 +81,9 @@ class EtlPipeline(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, onupdate=datetime.utcnow)
 
-    versions: Mapped[list["EtlPipelineVersion"]] = relationship("EtlPipelineVersion", back_populates="pipeline")
+    versions: Mapped[list["EtlPipelineVersion"]] = relationship(
+        "EtlPipelineVersion", back_populates="pipeline", cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class EtlPipelineVersion(Base):

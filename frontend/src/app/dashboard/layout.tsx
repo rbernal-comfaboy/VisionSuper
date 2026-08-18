@@ -18,6 +18,7 @@ import {
   Cable,
   Boxes,
   LogOut,
+  Workflow,
 } from "lucide-react";
 
 const NAV_SECTIONS: { label: string; items: { label: string; href: string; icon: any }[] }[] = [
@@ -37,6 +38,7 @@ const NAV_SECTIONS: { label: string; items: { label: string; href: string; icon:
       { label: "Fuentes de Datos", href: "/dashboard/sources", icon: Boxes },
       { label: "Ingesta de Datos", href: "/dashboard/ingestion", icon: Upload },
       { label: "Consolidacion", href: "/dashboard/consolidation", icon: BarChart3 },
+      { label: "ETL Visual", href: "/dashboard/data-assistant", icon: Workflow },
     ],
   },
   {
