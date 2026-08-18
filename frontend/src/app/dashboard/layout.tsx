@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   ClipboardList,
   BookOpen,
+  Database,
   Wand2,
   GitBranch,
   Users,
@@ -56,6 +57,7 @@ const NAV_SECTIONS: { label: string; items: { label: string; href: string; icon:
     items: [
       { label: "Plantillas de Reporte", href: "/dashboard/admin/report-templates", icon: ClipboardList },
       { label: "Catalogo Regulatorio", href: "/dashboard/admin/regulatory-catalog", icon: BookOpen },
+      { label: "Tablas de Dominio", href: "/dashboard/admin/domain-catalog", icon: Database },
       { label: "Admin Columnas", href: "/dashboard/admin/column-config", icon: SlidersHorizontal },
       { label: "Configuracion", href: "/dashboard/settings", icon: Settings },
     ],

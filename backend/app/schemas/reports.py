@@ -11,6 +11,13 @@ class HomologationCreate(BaseModel):
     description: Optional[str] = None
 
 
+class HomologationUpdate(BaseModel):
+    source_code: Optional[str] = None
+    target_code: Optional[str] = None
+    description: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
 class HomologationResponse(BaseModel):
     id: UUID
     category: str
@@ -21,6 +28,12 @@ class HomologationResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class HomologationCategorySummary(BaseModel):
+    category: str
+    total: int
+    active: int
 
 
 class ReportCreate(BaseModel):

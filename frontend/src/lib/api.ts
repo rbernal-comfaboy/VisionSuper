@@ -243,4 +243,13 @@ export const workflowDefinitionsAPI = {
   list: () => api.get("/workflow-definitions/"),
 };
 
+export const homologationAPI = {
+  categoriesSummary: () => api.get("/homologation/categories/summary"),
+  list: (category: string, includeInactive?: boolean) =>
+    api.get("/homologation/", { params: { category, include_inactive: includeInactive || undefined } }),
+  create: (data: any) => api.post("/homologation/", data),
+  update: (id: string, data: any) => api.put(`/homologation/${id}`, data),
+  delete: (id: string) => api.delete(`/homologation/${id}`),
+};
+
 export default api;
