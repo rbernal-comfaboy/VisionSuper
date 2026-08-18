@@ -223,4 +223,15 @@ export const multiSourceAPI = {
   getHistory: (reportCode: string) => api.get(`/multi-source/history/${reportCode}`),
 };
 
+export const templateReportsAPI = {
+  list: () => api.get("/template-reports/"),
+  create: (data: any) => api.post("/template-reports/", data),
+  update: (id: string, data: any) => api.put(`/template-reports/${id}`, data),
+  delete: (id: string) => api.delete(`/template-reports/${id}`),
+};
+
+export const workflowDefinitionsAPI = {
+  list: () => api.get("/workflow-definitions/"),
+};
+
 export default api;
