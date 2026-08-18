@@ -44,3 +44,34 @@ class ValidateRecordsResponse(BaseModel):
     is_valid: bool
     total_records: int
     errors: List[FieldValidationError] = []
+
+
+class ImportXmlRequest(BaseModel):
+    code: str
+    name: str
+    chapter: str = "Personalizado"
+    description: Optional[str] = None
+    xml_content: str
+
+
+class FieldSpecCreate(BaseModel):
+    field_name: str
+    field_label: str
+    order_index: Optional[int] = None
+    data_type: str = "ALFANUMERICO"
+    max_length: Optional[int] = None
+    is_required: bool = False
+    domain_category: Optional[str] = None
+    fk_field_of_report_code: Optional[str] = None
+    description: Optional[str] = None
+
+
+class FieldSpecUpdate(BaseModel):
+    field_label: Optional[str] = None
+    order_index: Optional[int] = None
+    data_type: Optional[str] = None
+    max_length: Optional[int] = None
+    is_required: Optional[bool] = None
+    domain_category: Optional[str] = None
+    fk_field_of_report_code: Optional[str] = None
+    description: Optional[str] = None

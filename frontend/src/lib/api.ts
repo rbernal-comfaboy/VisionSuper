@@ -198,6 +198,15 @@ export const regulatorySpecAPI = {
   getStructure: (reportCode: string) => api.get(`/regulatory-spec/${reportCode}`),
   validate: (reportCode: string, records: any[]) =>
     api.post("/regulatory-spec/validate", { report_code: reportCode, records }),
+  importXml: (data: { code: string; name: string; chapter: string; description?: string; xml_content: string }) =>
+    api.post("/regulatory-spec/import-xml", data),
+  domainCategories: () => api.get("/regulatory-spec/domain-categories/list"),
+  createField: (reportCode: string, data: any) => api.post(`/regulatory-spec/${reportCode}/fields`, data),
+  updateField: (reportCode: string, fieldName: string, data: any) =>
+    api.put(`/regulatory-spec/${reportCode}/fields/${fieldName}`, data),
+  deleteField: (reportCode: string, fieldName: string) =>
+    api.delete(`/regulatory-spec/${reportCode}/fields/${fieldName}`),
+  deleteStructure: (reportCode: string) => api.delete(`/regulatory-spec/${reportCode}`),
 };
 
 export const multiSourceAPI = {

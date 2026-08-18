@@ -23,8 +23,12 @@ class RegulatoryReportStructure(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, onupdate=datetime.utcnow)
 
+    # Sin ondelete="CASCADE" a nivel de BD en la migracion 012 (a diferencia de
+    # EtlPipeline.versions), asi que aqui NO se usa passive_deletes=True: el ORM debe borrar
+    # los campos activamente antes que la estructura, o Postgres rechazaria el DELETE por la FK.
     fields: Mapped[List["RegulatoryFieldSpec"]] = relationship(
-        "RegulatoryFieldSpec", back_populates="report_structure", order_by="RegulatoryFieldSpec.order_index"
+        "RegulatoryFieldSpec", back_populates="report_structure", order_by="RegulatoryFieldSpec.order_index",
+        cascade="all, delete-orphan",
     )
 
 

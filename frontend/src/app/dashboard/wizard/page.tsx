@@ -5,20 +5,34 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useWizard } from "@/components/wizard/WizardContext";
 import { FileText, Plus, ArrowRight, Clock, CheckCircle2, Play } from "lucide-react";
-
-const TEMPLATES = [
-  { code: "CE_2025_00008", name: "Coberturas 2-006A" },
-  { code: "CE_2025_00009", name: "Afiliados 3-002B" },
-];
+import { templateReportsAPI } from "@/lib/api";
 
 export default function WizardHomePage() {
   const router = useRouter();
   const { state, initWizard, loadWizard, resetWizard } = useWizard();
-  const [templateCode, setTemplateCode] = useState("CE_2025_00008");
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [loadingTemplates, setLoadingTemplates] = useState(true);
+  const [templateCode, setTemplateCode] = useState("");
   const [mes, setMes] = useState("01");
   const [anio, setAnio] = useState("2026");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      setLoadingTemplates(true);
+      try {
+        const res = await templateReportsAPI.list();
+        const active = (res.data || []).filter((t: any) => t.is_active);
+        setTemplates(active);
+        if (active.length > 0) setTemplateCode(active[0].code);
+      } catch (e) {
+        setTemplates([]);
+      } finally {
+        setLoadingTemplates(false);
+      }
+    })();
+  }, []);
 
   const handleStart = async () => {
     setLoading(true);
@@ -74,15 +88,27 @@ export default function WizardHomePage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">Reporte (Template)</label>
-            <select
-              value={templateCode}
-              onChange={(e) => setTemplateCode(e.target.value)}
-              className="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500"
-            >
-              {TEMPLATES.map((t) => (
-                <option key={t.code} value={t.code}>{t.name} ({t.code})</option>
-              ))}
-            </select>
+            {loadingTemplates ? (
+              <p className="text-sm text-slate-400">Cargando plantillas...</p>
+            ) : templates.length === 0 ? (
+              <p className="text-sm text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
+                No hay plantillas de reporte registradas. Ve a{" "}
+                <Link href="/dashboard/admin/report-templates" className="underline font-medium">
+                  Plantillas de Reporte
+                </Link>{" "}
+                para crear la primera.
+              </p>
+            ) : (
+              <select
+                value={templateCode}
+                onChange={(e) => setTemplateCode(e.target.value)}
+                className="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500"
+              >
+                {templates.map((t) => (
+                  <option key={t.code} value={t.code}>{t.name} ({t.code})</option>
+                ))}
+              </select>
+            )}
             <p className="text-xs text-slate-400 mt-1">Selecciona el tipo de reporte a diligenciar</p>
           </div>
 
@@ -110,7 +136,7 @@ export default function WizardHomePage() {
 
         <button
           onClick={handleStart}
-          disabled={loading}
+          disabled={loading || !templateCode}
           className="mt-8 w-full flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
         >
           {loading ? "Iniciando..." : <><Play className="w-5 h-5" /> Iniciar Diligenciamiento</>}
