@@ -3,15 +3,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Boxes, Upload, CheckCircle2, XCircle, AlertTriangle, Layers, GitMerge,
-  Loader2, RefreshCw, ChevronDown, ChevronRight,
+  Loader2, RefreshCw, ChevronDown, ChevronRight, Database, Scale, Send, Filter,
 } from "lucide-react";
-import { regulatorySpecAPI, multiSourceAPI } from "@/lib/api";
+import { regulatorySpecAPI, multiSourceAPI, dataAssistantAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ErrorBanner, ToastStack, type Toast } from "@/components/connector-ui";
 
 type FieldSpec = {
   field_name: string;
   field_label: string;
   is_required: boolean;
+  data_type: string;
   domain_category: string | null;
   fk_field_of_report_code: string | null;
 };
@@ -45,6 +46,29 @@ export default function ConsolidationPage() {
   const [consolidating, setConsolidating] = useState(false);
   const [expandedRow, setExpandedRow] = useState<number | null>(null);
 
+  const [pipelines, setPipelines] = useState<any[]>([]);
+  const [etlPipelineTable, setEtlPipelineTable] = useState("");
+  const [etlSourceType, setEtlSourceType] = useState("");
+  const [etlSourceLabel, setEtlSourceLabel] = useState("");
+  const [ingestingEtl, setIngestingEtl] = useState(false);
+
+  const [view, setView] = useState<any>(null);
+  const [loadingView, setLoadingView] = useState(false);
+  const [filterField, setFilterField] = useState("");
+  const [filterValue, setFilterValue] = useState("");
+  const [onlyInvalid, setOnlyInvalid] = useState(false);
+
+  const [reconcileField, setReconcileField] = useState("");
+  const [controlTotal, setControlTotal] = useState("");
+  const [reconciling, setReconciling] = useState(false);
+  const [reconcileResult, setReconcileResult] = useState<any>(null);
+
+  const [codCaja, setCodCaja] = useState("CCF023");
+  const [submitAnio, setSubmitAnio] = useState("2026");
+  const [submitPeriodoMm, setSubmitPeriodoMm] = useState("01");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitResult, setSubmitResult] = useState<any>(null);
+
   const pushToast = (kind: "ok" | "err", text: string) => {
     const id = ++toastId.current;
     setToasts((t) => [...t, { id, kind, text }]);
@@ -64,6 +88,9 @@ export default function ConsolidationPage() {
         setLoadingStructures(false);
       }
     })();
+    dataAssistantAPI.pipelines().then((res) => {
+      setPipelines((res.data || []).filter((p: any) => p.cache_table));
+    }).catch(() => {});
   }, []);
 
   const structure = useMemo(() => structures.find((s) => s.code === reportCode) || null, [structures, reportCode]);
@@ -73,7 +100,29 @@ export default function ConsolidationPage() {
     setSources(null);
     setCompleteness(null);
     setConsolidated(null);
+    setView(null);
+    setFilterField("");
+    setFilterValue("");
+    setReconcileResult(null);
+    setSubmitResult(null);
   }, [reportCode]);
+
+  const refreshView = async () => {
+    if (!reportCode || !period) return;
+    setLoadingView(true);
+    try {
+      const res = await multiSourceAPI.getView(reportCode, period, {
+        only_invalid: onlyInvalid || undefined,
+        filter_field: filterField || undefined,
+        filter_value: filterField ? filterValue : undefined,
+      });
+      setView(res.data);
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error consultando el consolidado");
+    } finally {
+      setLoadingView(false);
+    }
+  };
 
   const refreshStatus = async () => {
     if (!reportCode || !period) return;
@@ -87,6 +136,7 @@ export default function ConsolidationPage() {
       setSources(srcRes.data);
       setCompleteness(compRes.data);
       setConsolidated(consRes.data);
+      await refreshView();
     } catch (e: any) {
       pushToast("err", e?.response?.data?.detail || "Error consultando estado");
     } finally {
@@ -98,6 +148,61 @@ export default function ConsolidationPage() {
     if (reportCode && period) refreshStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reportCode, period]);
+
+  const handleIngestFromEtl = async () => {
+    if (!etlPipelineTable) {
+      pushToast("err", "Selecciona un pipeline de ETL Visual con tabla generada");
+      return;
+    }
+    if (!etlSourceType.trim()) {
+      pushToast("err", "Indica un tipo de fuente para este pipeline");
+      return;
+    }
+    setIngestingEtl(true);
+    try {
+      const res = await multiSourceAPI.ingestFromEtl(reportCode, period, {
+        source_type: etlSourceType,
+        source_label: etlSourceLabel || null,
+        cache_table: etlPipelineTable,
+      });
+      pushToast("ok", `${res.data.inserted} registro(s) traidos desde el pipeline`);
+      refreshStatus();
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error traendo datos del pipeline");
+    } finally {
+      setIngestingEtl(false);
+    }
+  };
+
+  const handleReconcile = async () => {
+    if (!reconcileField || !controlTotal) {
+      pushToast("err", "Selecciona el campo y el total de control");
+      return;
+    }
+    setReconciling(true);
+    try {
+      const res = await multiSourceAPI.reconcile(reportCode, period, reconcileField, parseFloat(controlTotal));
+      setReconcileResult(res.data);
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error en el cuadre contable");
+    } finally {
+      setReconciling(false);
+    }
+  };
+
+  const handleSubmit = async () => {
+    setSubmitting(true);
+    setSubmitResult(null);
+    try {
+      const res = await multiSourceAPI.submit(reportCode, period, codCaja, submitAnio, submitPeriodoMm);
+      setSubmitResult(res.data);
+      pushToast("ok", `Reporte enviado a aprobacion (${res.data.records_sent} registros)`);
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error enviando el reporte a aprobacion");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleIngest = async () => {
     let records: any[];
@@ -222,6 +327,35 @@ export default function ConsolidationPage() {
               className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 disabled:opacity-50"
             >
               {ingesting ? <Spinner /> : <Upload className="w-4 h-4" />} Cargar registros
+            </button>
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-slate-100">
+            <p className="text-xs font-semibold text-slate-500 uppercase mb-2 flex items-center gap-1.5">
+              <Database className="w-3.5 h-3.5" /> O traer desde un pipeline de ETL Visual
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Pipeline (con tabla generada)" className="col-span-2">
+                <select className={inputCls} value={etlPipelineTable} onChange={(e) => setEtlPipelineTable(e.target.value)}>
+                  <option value="">Seleccionar...</option>
+                  {pipelines.map((p) => (
+                    <option key={p.id} value={p.cache_table}>{p.name} ({p.cache_table})</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Tipo de fuente">
+                <input className={inputCls} value={etlSourceType} onChange={(e) => setEtlSourceType(e.target.value)} placeholder="core_bd" />
+              </Field>
+              <Field label="Etiqueta (opcional)">
+                <input className={inputCls} value={etlSourceLabel} onChange={(e) => setEtlSourceLabel(e.target.value)} placeholder="Core financiero" />
+              </Field>
+            </div>
+            <button
+              onClick={handleIngestFromEtl}
+              disabled={ingestingEtl}
+              className="w-full mt-2 flex items-center justify-center gap-2 px-4 py-2 bg-sky-600 text-white rounded-lg text-sm font-medium hover:bg-sky-700 disabled:opacity-50"
+            >
+              {ingestingEtl ? <Spinner /> : <Database className="w-4 h-4" />} Traer del pipeline
             </button>
           </div>
 
@@ -370,6 +504,179 @@ export default function ConsolidationPage() {
             </div>
           </div>
         )}
+      </div>
+
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
+            <Filter className="w-5 h-5 text-blue-600" />
+          </div>
+          <h3 className="text-lg font-semibold text-slate-900">Ver y verificar</h3>
+        </div>
+        <div className="flex flex-wrap items-end gap-3 mb-4">
+          <Field label="Filtrar por campo" className="w-56">
+            <select className={inputCls} value={filterField} onChange={(e) => setFilterField(e.target.value)}>
+              <option value="">Sin filtro</option>
+              {structure?.fields.map((f) => (
+                <option key={f.field_name} value={f.field_name}>{f.field_label}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Contiene" className="w-48">
+            <input className={inputCls} value={filterValue} onChange={(e) => setFilterValue(e.target.value)} disabled={!filterField} />
+          </Field>
+          <label className="flex items-center gap-1.5 text-xs text-slate-600 pb-2">
+            <input type="checkbox" checked={onlyInvalid} onChange={(e) => setOnlyInvalid(e.target.checked)} /> Solo con errores
+          </label>
+          <button
+            onClick={refreshView}
+            disabled={loadingView}
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50"
+          >
+            {loadingView ? <Spinner /> : <RefreshCw className="w-3.5 h-3.5" />} Aplicar
+          </button>
+        </div>
+
+        {view && (
+          <>
+            <div className="flex flex-wrap gap-4 mb-4 text-sm">
+              <div className="px-3 py-2 bg-slate-50 rounded-lg">
+                <span className="text-slate-400 text-xs block">Registros</span>
+                <span className="font-semibold text-slate-800">{view.total}</span>
+              </div>
+              <div className="px-3 py-2 bg-emerald-50 rounded-lg">
+                <span className="text-emerald-500 text-xs block">Validos</span>
+                <span className="font-semibold text-emerald-700">{view.valid}</span>
+              </div>
+              <div className="px-3 py-2 bg-red-50 rounded-lg">
+                <span className="text-red-500 text-xs block">Con errores</span>
+                <span className="font-semibold text-red-700">{view.invalid}</span>
+              </div>
+              {Object.entries(view.totals || {}).map(([field, total]: [string, any]) => (
+                <div key={field} className="px-3 py-2 bg-indigo-50 rounded-lg">
+                  <span className="text-indigo-500 text-xs block">
+                    Suma {structure?.fields.find((f) => f.field_name === field)?.field_label || field}
+                  </span>
+                  <span className="font-semibold text-indigo-700">{total.toLocaleString("es-CO")}</span>
+                </div>
+              ))}
+            </div>
+            <div className="overflow-x-auto max-h-80 overflow-y-auto border border-slate-200 rounded-lg">
+              <table className="text-xs w-full">
+                <thead className="bg-slate-50 text-slate-500 uppercase sticky top-0">
+                  <tr>
+                    <th className="px-2 py-1.5 text-left">Estado</th>
+                    {structure?.fields.slice(0, 6).map((f) => (
+                      <th key={f.field_name} className="px-2 py-1.5 text-left whitespace-nowrap">{f.field_label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.records.map((r: any, idx: number) => (
+                    <tr key={idx} className="border-t border-slate-100">
+                      <td className="px-2 py-1.5">
+                        {r.is_valid ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                        ) : (
+                          <XCircle className="w-3.5 h-3.5 text-red-500" />
+                        )}
+                      </td>
+                      {structure?.fields.slice(0, 6).map((f) => (
+                        <td key={f.field_name} className="px-2 py-1.5 text-slate-600 whitespace-nowrap">
+                          {r.data[f.field_name] != null ? String(r.data[f.field_name]) : ""}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {view.records.length === 0 && (
+                <p className="text-sm text-slate-400 text-center py-6">Sin registros que coincidan.</p>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
+              <Scale className="w-5 h-5 text-amber-600" />
+            </div>
+            <h3 className="text-lg font-semibold text-slate-900">Cuadre contable</h3>
+          </div>
+          <p className="text-sm text-slate-500 mb-3">
+            Compara la suma de un campo ya consolidado contra el total que Contabilidad registro por separado.
+          </p>
+          <div className="grid grid-cols-2 gap-3 mb-3">
+            <Field label="Campo numerico">
+              <select className={inputCls} value={reconcileField} onChange={(e) => setReconcileField(e.target.value)}>
+                <option value="">Seleccionar...</option>
+                {structure?.fields.filter((f) => f.data_type === "NUMERICO" || Object.keys(view?.totals || {}).includes(f.field_name)).map((f) => (
+                  <option key={f.field_name} value={f.field_name}>{f.field_label}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Total de control (contabilidad)">
+              <input className={inputCls} value={controlTotal} onChange={(e) => setControlTotal(e.target.value)} placeholder="2000000" />
+            </Field>
+          </div>
+          <button
+            onClick={handleReconcile}
+            disabled={reconciling}
+            className="flex items-center gap-2 px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50"
+          >
+            {reconciling ? <Spinner /> : <Scale className="w-4 h-4" />} Cuadrar
+          </button>
+          {reconcileResult && (
+            <div
+              className={`mt-3 text-sm px-3 py-2 rounded-lg ${
+                reconcileResult.is_squared ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+              }`}
+            >
+              {reconcileResult.message} (consolidado: {reconcileResult.total_consolidado.toLocaleString("es-CO")},
+              control: {reconcileResult.total_control.toLocaleString("es-CO")})
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-rose-50 flex items-center justify-center">
+              <Send className="w-5 h-5 text-rose-600" />
+            </div>
+            <h3 className="text-lg font-semibold text-slate-900">Enviar a aprobacion</h3>
+          </div>
+          <p className="text-sm text-slate-500 mb-3">
+            Genera el XML oficial con los registros validos y envia el reporte al workflow de aprobacion.
+            Requiere que la consolidacion no tenga registros con errores.
+          </p>
+          <div className="grid grid-cols-3 gap-3 mb-3">
+            <Field label="Cod. Caja">
+              <input className={inputCls} value={codCaja} onChange={(e) => setCodCaja(e.target.value)} />
+            </Field>
+            <Field label="Periodo (MM)">
+              <input className={inputCls} value={submitPeriodoMm} onChange={(e) => setSubmitPeriodoMm(e.target.value)} />
+            </Field>
+            <Field label="Anio">
+              <input className={inputCls} value={submitAnio} onChange={(e) => setSubmitAnio(e.target.value)} />
+            </Field>
+          </div>
+          <button
+            onClick={handleSubmit}
+            disabled={submitting}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-rose-600 text-white rounded-lg text-sm font-medium hover:bg-rose-700 disabled:opacity-50"
+          >
+            {submitting ? <Spinner /> : <Send className="w-4 h-4" />} Enviar {reportCode} a aprobacion
+          </button>
+          {submitResult && (
+            <div className="mt-3 text-sm px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700">
+              Reporte {submitResult.report_id} enviado — estado: <strong>{submitResult.status}</strong>,{" "}
+              {submitResult.records_sent} registros, archivo {submitResult.filename}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

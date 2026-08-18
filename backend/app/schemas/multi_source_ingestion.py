@@ -14,3 +14,20 @@ class IngestSourceRequest(BaseModel):
 class ConsolidateRequest(BaseModel):
     key_fields: List[str]
     priority_rules: Optional[Dict[str, List[str]]] = None
+
+
+class IngestFromEtlRequest(BaseModel):
+    source_type: str
+    source_label: Optional[str] = None
+    cache_table: str
+
+
+class ReconcileRequest(BaseModel):
+    field_name: str
+    control_total: float
+
+
+class SubmitToWorkflowRequest(BaseModel):
+    cod_caja: str
+    anio: str
+    periodo_mm: str

@@ -1,13 +1,18 @@
+import hashlib
 import json
 import uuid
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.auth_and_templates import User
+from app.models.auth_and_templates import User, TemplateReport
+from app.models.reports_and_homologation import GeneratedReportRepository
 from app.services.regulatory_spec_service import get_report_structure, validate_records_against_spec
+from app.services.xml_builder_service import build_xml_tree, generate_official_filename
+from app.services.workflow_engine import transition_report_state
 
 # Reglas de integridad referencial entre las 3 estructuras del caso especial
 # (empresas -> afiliados -> afiliados a cargo). No se infieren automaticamente porque los
@@ -289,4 +294,251 @@ async def list_consolidated(session: AsyncSession, report_code: str, period: str
         "valid": sum(1 for r in rows if r["is_valid"]),
         "invalid": sum(1 for r in rows if not r["is_valid"]),
         "records": rows,
+    }
+
+
+async def ingest_from_duckdb_table(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    source_type: str,
+    source_label: Optional[str],
+    cache_table: str,
+    user: User,
+) -> Dict[str, Any]:
+    """Toma la salida de un pipeline de ETL Visual (una tabla en DuckDB) y la registra como
+    una fuente mas de staging_raw_records -- para que pase por las mismas reglas de
+    completitud, validacion y cruce que cualquier otra fuente manual, en vez de quedar como
+    un dataset final que nunca paso por el catalogo regulatorio."""
+    from app.services.duckdb_service import duckdb_service
+
+    if not duckdb_service.table_exists(cache_table):
+        raise HTTPException(404, f"La tabla '{cache_table}' no existe en DuckDB")
+
+    df = duckdb_service.query_df(f'SELECT * FROM "{cache_table}"')
+    records = df.to_dict(orient="records")
+    if not records:
+        raise HTTPException(400, f"La tabla '{cache_table}' no tiene filas")
+
+    return await ingest_source_records(session, report_code, period, source_type, source_label, records, user)
+
+
+async def get_consolidated_view(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    filters: Optional[Dict[str, str]] = None,
+    only_invalid: bool = False,
+) -> Dict[str, Any]:
+    """Vista de verificacion: registros consolidados con filtros por columna, conteo y
+    sumatoria de los campos numericos segun el catalogo regulatorio."""
+    structure = await get_report_structure(session, report_code)
+    if structure is None:
+        raise HTTPException(404, f"No existe especificacion regulatoria para '{report_code}'")
+
+    valid_field_names = {f.field_name for f in structure.fields}
+    filters = filters or {}
+    for field_name in filters:
+        if field_name not in valid_field_names:
+            raise HTTPException(400, f"'{field_name}' (en filtros) no es un campo valido de '{report_code}'")
+
+    result = await session.execute(
+        text(
+            "SELECT data_payload, is_valid, validation_errors FROM staging_consolidated "
+            "WHERE report_code = :report_code AND period = :period"
+        ),
+        {"report_code": report_code, "period": period},
+    )
+    rows = [{"data": r[0], "is_valid": r[1], "errors": r[2]} for r in result.all()]
+
+    for field_name, needle in filters.items():
+        needle_lower = str(needle).lower()
+        rows = [r for r in rows if needle_lower in str(r["data"].get(field_name, "")).lower()]
+
+    if only_invalid:
+        rows = [r for r in rows if not r["is_valid"]]
+
+    numeric_fields = [f.field_name for f in structure.fields if f.data_type == "NUMERICO"]
+    totals: Dict[str, float] = {}
+    for field_name in numeric_fields:
+        total = 0.0
+        has_any = False
+        for r in rows:
+            val = r["data"].get(field_name)
+            if val in (None, ""):
+                continue
+            try:
+                total += float(val)
+                has_any = True
+            except (TypeError, ValueError):
+                continue
+        if has_any:
+            totals[field_name] = total
+
+    return {
+        "report_code": report_code,
+        "period": period,
+        "total": len(rows),
+        "valid": sum(1 for r in rows if r["is_valid"]),
+        "invalid": sum(1 for r in rows if not r["is_valid"]),
+        "totals": totals,
+        "records": rows,
+    }
+
+
+async def reconcile_control_total(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    field_name: str,
+    control_total: float,
+) -> Dict[str, Any]:
+    """Cuadre contable: compara la suma de un campo numerico ya consolidado (ej.
+    aporte_total_mensual) contra una cifra de control independiente (ej. la que registro
+    Contabilidad), antes de permitir el envio a aprobacion."""
+    view = await get_consolidated_view(session, report_code, period)
+    reported_total = view["totals"].get(field_name, 0.0)
+    delta = round(abs(reported_total - control_total), 2)
+    is_squared = delta == 0.0
+    return {
+        "report_code": report_code,
+        "period": period,
+        "field_name": field_name,
+        "total_consolidado": round(reported_total, 2),
+        "total_control": round(control_total, 2),
+        "difference_delta": delta,
+        "is_squared": is_squared,
+        "message": (
+            "Cuadre exitoso: el total consolidado coincide con el total de control."
+            if is_squared
+            else f"Descuadre: hay una diferencia de {delta} entre lo consolidado y el total de control."
+        ),
+    }
+
+
+async def _get_or_create_template_report(session: AsyncSession, report_code: str, report_name: str) -> TemplateReport:
+    result = await session.execute(select(TemplateReport).where(TemplateReport.code == report_code))
+    template = result.scalar_one_or_none()
+    if template:
+        return template
+    template = TemplateReport(
+        code=report_code,
+        name=report_name,
+        periodicity="mensual",
+        schema_json={"source": "RegulatoryFieldSpec", "report_code": report_code},
+        is_active=True,
+    )
+    session.add(template)
+    await session.flush()
+    return template
+
+
+async def submit_to_workflow(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    cod_caja: str,
+    anio: str,
+    periodo_mm: str,
+    user: User,
+) -> Dict[str, Any]:
+    """Cierra el flujo: toma los registros ya consolidados y validos de staging_consolidated,
+    crea (o reutiliza) el GeneratedReportRepository, genera el XML oficial y envia el reporte
+    a EN_REVISION en el workflow de aprobacion -- el puente que faltaba entre Consolidacion y
+    el modulo de Workflow."""
+    structure = await get_report_structure(session, report_code)
+    if structure is None:
+        raise HTTPException(404, f"No existe especificacion regulatoria para '{report_code}'")
+
+    view = await get_consolidated_view(session, report_code, period)
+    if view["total"] == 0:
+        raise HTTPException(400, "No hay registros consolidados para enviar. Consolide primero.")
+    if view["invalid"] > 0:
+        raise HTTPException(
+            400,
+            f"Hay {view['invalid']} registro(s) invalido(s) en la consolidacion. "
+            "Corrija los errores antes de enviar a aprobacion.",
+        )
+
+    valid_records = [r["data"] for r in view["records"] if r["is_valid"]]
+
+    template = await _get_or_create_template_report(session, report_code, structure.name)
+
+    existing = await session.execute(
+        text(
+            "SELECT id, status FROM generated_report_repository "
+            "WHERE template_report_id = :tid AND period = :period ORDER BY created_at DESC LIMIT 1"
+        ),
+        {"tid": str(template.id), "period": period},
+    )
+    existing_row = existing.fetchone()
+    if existing_row and existing_row[1] not in ("BORRADOR", "DEVUELTO"):
+        raise HTTPException(
+            400,
+            f"Ya existe un reporte para '{report_code}' / periodo '{period}' en estado '{existing_row[1]}'.",
+        )
+
+    header_info = {"cod_caja": cod_caja, "periodo": periodo_mm, "anio": anio}
+    xml_content = build_xml_tree(report_code, header_info, valid_records)
+    filename = generate_official_filename(cod_caja, report_code, periodo_mm, anio)
+    sha256_hash = hashlib.sha256(xml_content.encode("utf-8")).hexdigest()
+
+    if existing_row:
+        report_id = existing_row[0]
+        await session.execute(
+            text(
+                """
+                UPDATE generated_report_repository
+                SET raw_payload_snapshot = CAST(:payload AS JSONB),
+                    control_totals = CAST(:totals AS JSONB),
+                    xml_generated_content = :xml,
+                    original_hash = :hash,
+                    signing_method = 'none'
+                WHERE id = :id
+                """
+            ),
+            {
+                "payload": json.dumps(valid_records),
+                "totals": json.dumps(view["totals"]),
+                "xml": xml_content,
+                "hash": sha256_hash,
+                "id": str(report_id),
+            },
+        )
+    else:
+        report = GeneratedReportRepository(
+            template_report_id=template.id,
+            period=period,
+            status="BORRADOR",
+            raw_payload_snapshot=valid_records,
+            control_totals=view["totals"],
+            xml_generated_content=xml_content,
+            original_hash=sha256_hash,
+            signing_method="none",
+            workflow_definition_id=template.workflow_id,
+            created_by_id=user.id,
+        )
+        session.add(report)
+        await session.flush()
+        report_id = report.id
+
+    await session.commit()
+
+    updated_report = await transition_report_state(
+        session=session,
+        report_id=str(report_id),
+        target_state="EN_REVISION",
+        user=user,
+        observations=f"Enviado desde Consolidacion Multi-Fuente ({len(valid_records)} registros).",
+    )
+
+    return {
+        "ok": True,
+        "report_id": str(report_id),
+        "report_code": report_code,
+        "period": period,
+        "status": updated_report.status,
+        "records_sent": len(valid_records),
+        "filename": filename,
+        "sha256_hash": sha256_hash,
     }

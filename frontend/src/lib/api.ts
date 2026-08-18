@@ -210,6 +210,14 @@ export const multiSourceAPI = {
     api.post(`/multi-source/consolidate/${reportCode}/${period}`, { key_fields: keyFields, priority_rules: priorityRules }),
   getConsolidated: (reportCode: string, period: string) =>
     api.get(`/multi-source/consolidated/${reportCode}/${period}`),
+  ingestFromEtl: (reportCode: string, period: string, data: any) =>
+    api.post(`/multi-source/sources-from-etl/${reportCode}/${period}`, data),
+  getView: (reportCode: string, period: string, params?: { only_invalid?: boolean; filter_field?: string; filter_value?: string }) =>
+    api.get(`/multi-source/view/${reportCode}/${period}`, { params }),
+  reconcile: (reportCode: string, period: string, fieldName: string, controlTotal: number) =>
+    api.post(`/multi-source/reconcile/${reportCode}/${period}`, { field_name: fieldName, control_total: controlTotal }),
+  submit: (reportCode: string, period: string, codCaja: string, anio: string, periodoMm: string) =>
+    api.post(`/multi-source/submit/${reportCode}/${period}`, { cod_caja: codCaja, anio, periodo_mm: periodoMm }),
 };
 
 export default api;
