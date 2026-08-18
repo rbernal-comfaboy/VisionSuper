@@ -1,10 +1,12 @@
 from typing import List
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.models.auth_and_templates import User
+from app.models.data_assistant import DataConnection
 from app.schemas.regulatory_spec import (
     RegulatoryReportStructureResponse,
     ValidateRecordsRequest,
@@ -16,6 +18,7 @@ from app.services.regulatory_spec_service import (
     list_report_structures,
     validate_records_against_spec,
 )
+from app.services.ssf_catalog_sync_service import sync_ssf_dimension_catalog
 
 router = APIRouter(prefix="/regulatory-spec", tags=["Catalogo Regulatorio"])
 
@@ -52,3 +55,19 @@ async def validate_records(
         total_records=len(request.records),
         errors=errors,
     )
+
+
+@router.post("/sync-ssf-catalog/{connection_id}")
+async def sync_ssf_catalog(
+    connection_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if current_user.role is None or current_user.role.name != "ADMIN":
+        raise HTTPException(403, "Solo un Administrador puede sincronizar el catalogo regulatorio")
+    connection = await db.get(DataConnection, connection_id)
+    if not connection or connection.deleted_at:
+        raise HTTPException(404, "Conexion no encontrada")
+    if connection.connector_type != "sqlserver":
+        raise HTTPException(400, "La conexion debe ser de tipo sqlserver")
+    return await sync_ssf_dimension_catalog(db, connection.config)

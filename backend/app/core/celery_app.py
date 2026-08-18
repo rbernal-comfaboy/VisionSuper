@@ -7,6 +7,14 @@ celery_app = Celery(
     "visionsuper",
     broker=settings.CELERY_BROKER_URL,
     backend=settings.CELERY_RESULT_BACKEND,
+    # `autodiscover_tasks(["app.services"])` esperaba un submodulo llamado exactamente
+    # "app.services.tasks", que no existe -- por eso ninguna tarea quedaba registrada nunca
+    # (ni siquiera las que ya existian). Se listan aqui explicitamente los modulos reales.
+    include=[
+        "app.core.celery_tasks",
+        "app.services.scheduler_tasks",
+        "app.services.ssf_catalog_sync_service",
+    ],
 )
 
 celery_app.conf.update(
@@ -22,8 +30,6 @@ celery_app.conf.update(
     worker_max_tasks_per_child=1000,
 )
 
-celery_app.autodiscover_tasks(["app.services"])
-
 celery_app.conf.beat_schedule = {
     "check-scheduled-ingestions": {
         "task": "check_scheduled_ingestions",
@@ -32,5 +38,9 @@ celery_app.conf.beat_schedule = {
     "check-connection-health": {
         "task": "monitor_connection_health",
         "schedule": 600.0,
+    },
+    "sync-ssf-dimension-catalog": {
+        "task": "sync_ssf_dimension_catalog_task",
+        "schedule": crontab(minute=0, hour=3, day_of_month=1),
     },
 }
