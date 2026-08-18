@@ -193,4 +193,23 @@ export const dataAssistantAPI = {
     api.post(`/data-assistant/reports/${id}/query`, { widget }),
 };
 
+export const regulatorySpecAPI = {
+  listStructures: () => api.get("/regulatory-spec/"),
+  getStructure: (reportCode: string) => api.get(`/regulatory-spec/${reportCode}`),
+  validate: (reportCode: string, records: any[]) =>
+    api.post("/regulatory-spec/validate", { report_code: reportCode, records }),
+};
+
+export const multiSourceAPI = {
+  ingestSource: (data: any) => api.post("/multi-source/sources", data),
+  getSources: (reportCode: string, period: string) =>
+    api.get(`/multi-source/sources/${reportCode}/${period}`),
+  getCompleteness: (reportCode: string, period: string) =>
+    api.get(`/multi-source/completeness/${reportCode}/${period}`),
+  consolidate: (reportCode: string, period: string, keyFields: string[], priorityRules?: any) =>
+    api.post(`/multi-source/consolidate/${reportCode}/${period}`, { key_fields: keyFields, priority_rules: priorityRules }),
+  getConsolidated: (reportCode: string, period: string) =>
+    api.get(`/multi-source/consolidated/${reportCode}/${period}`),
+};
+
 export default api;

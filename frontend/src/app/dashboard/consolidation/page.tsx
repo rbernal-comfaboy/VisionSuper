@@ -1,64 +1,375 @@
 "use client";
 
-import React from "react";
-import { BarChart3, CheckCircle2, AlertCircle, TrendingUp } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Boxes, Upload, CheckCircle2, XCircle, AlertTriangle, Layers, GitMerge,
+  Loader2, RefreshCw, ChevronDown, ChevronRight,
+} from "lucide-react";
+import { regulatorySpecAPI, multiSourceAPI } from "@/lib/api";
+import { Field, inputCls, Spinner, ErrorBanner, ToastStack, type Toast } from "@/components/connector-ui";
+
+type FieldSpec = {
+  field_name: string;
+  field_label: string;
+  is_required: boolean;
+  domain_category: string | null;
+  fk_field_of_report_code: string | null;
+};
+
+type Structure = {
+  code: string;
+  name: string;
+  fields: FieldSpec[];
+};
 
 export default function ConsolidationPage() {
+  const [structures, setStructures] = useState<Structure[]>([]);
+  const [loadingStructures, setLoadingStructures] = useState(true);
+  const [reportCode, setReportCode] = useState("");
+  const [period, setPeriod] = useState("01-2026");
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastId = useRef(0);
+  const [error, setError] = useState("");
+
+  const [sourceType, setSourceType] = useState("");
+  const [sourceLabel, setSourceLabel] = useState("");
+  const [recordsJson, setRecordsJson] = useState("[\n  {\n    \n  }\n]");
+  const [ingesting, setIngesting] = useState(false);
+
+  const [sources, setSources] = useState<any>(null);
+  const [completeness, setCompleteness] = useState<any>(null);
+  const [consolidated, setConsolidated] = useState<any>(null);
+  const [loadingStatus, setLoadingStatus] = useState(false);
+
+  const [keyFields, setKeyFields] = useState<string[]>([]);
+  const [consolidating, setConsolidating] = useState(false);
+  const [expandedRow, setExpandedRow] = useState<number | null>(null);
+
+  const pushToast = (kind: "ok" | "err", text: string) => {
+    const id = ++toastId.current;
+    setToasts((t) => [...t, { id, kind, text }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4500);
+  };
+
+  useEffect(() => {
+    (async () => {
+      setLoadingStructures(true);
+      try {
+        const res = await regulatorySpecAPI.listStructures();
+        setStructures(res.data || []);
+        if (res.data?.length) setReportCode(res.data[0].code);
+      } catch (e: any) {
+        setError(e?.response?.data?.detail || "Error cargando estructuras regulatorias");
+      } finally {
+        setLoadingStructures(false);
+      }
+    })();
+  }, []);
+
+  const structure = useMemo(() => structures.find((s) => s.code === reportCode) || null, [structures, reportCode]);
+
+  useEffect(() => {
+    setKeyFields([]);
+    setSources(null);
+    setCompleteness(null);
+    setConsolidated(null);
+  }, [reportCode]);
+
+  const refreshStatus = async () => {
+    if (!reportCode || !period) return;
+    setLoadingStatus(true);
+    try {
+      const [srcRes, compRes, consRes] = await Promise.all([
+        multiSourceAPI.getSources(reportCode, period),
+        multiSourceAPI.getCompleteness(reportCode, period),
+        multiSourceAPI.getConsolidated(reportCode, period).catch(() => ({ data: null })),
+      ]);
+      setSources(srcRes.data);
+      setCompleteness(compRes.data);
+      setConsolidated(consRes.data);
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error consultando estado");
+    } finally {
+      setLoadingStatus(false);
+    }
+  };
+
+  useEffect(() => {
+    if (reportCode && period) refreshStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reportCode, period]);
+
+  const handleIngest = async () => {
+    let records: any[];
+    try {
+      records = JSON.parse(recordsJson);
+      if (!Array.isArray(records)) throw new Error("Debe ser un arreglo de objetos");
+    } catch (e: any) {
+      pushToast("err", "El JSON de registros no es valido: " + e.message);
+      return;
+    }
+    if (!sourceType.trim()) {
+      pushToast("err", "Indica un tipo de fuente (ej. rrhh_manual, contabilidad)");
+      return;
+    }
+    setIngesting(true);
+    try {
+      const res = await multiSourceAPI.ingestSource({
+        report_code: reportCode,
+        period,
+        source_type: sourceType,
+        source_label: sourceLabel || null,
+        records,
+      });
+      pushToast("ok", `${res.data.inserted} registro(s) cargados desde '${sourceType}'`);
+      setRecordsJson("[\n  {\n    \n  }\n]");
+      refreshStatus();
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error cargando la fuente");
+    } finally {
+      setIngesting(false);
+    }
+  };
+
+  const toggleKeyField = (name: string) => {
+    setKeyFields((kf) => (kf.includes(name) ? kf.filter((f) => f !== name) : [...kf, name]));
+  };
+
+  const handleConsolidate = async () => {
+    if (keyFields.length === 0) {
+      pushToast("err", "Selecciona al menos un campo llave para agrupar los registros");
+      return;
+    }
+    setConsolidating(true);
+    try {
+      const res = await multiSourceAPI.consolidate(reportCode, period, keyFields);
+      pushToast(
+        res.data.invalid_records === 0 ? "ok" : "err",
+        `Consolidado: ${res.data.consolidated_records} registro(s) (${res.data.valid_records} validos, ${res.data.invalid_records} con errores)`
+      );
+      refreshStatus();
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error consolidando");
+    } finally {
+      setConsolidating(false);
+    }
+  };
+
+  const requiredIncomplete: string[] = completeness?.required_fields_incomplete || [];
+
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-6">
+      <ToastStack toasts={toasts} onClose={(id) => setToasts((t) => t.filter((x) => x.id !== id))} />
+
       <div>
-        <h1 className="text-3xl font-bold text-slate-900">Consolidacion</h1>
+        <h1 className="text-3xl font-bold text-slate-900">Ingesta Multi-Fuente y Consolidacion</h1>
         <p className="text-slate-500 mt-1">
-          Agrupacion, sumarizacion y conciliacion contable
+          Carga la informacion de empresas, afiliados y afiliados a cargo desde distintas fuentes manuales,
+          y consolidala aplicando las reglas y cruces de la Circular SSF.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <ErrorBanner error={error} />
+
+      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-end gap-4">
+        <Field label="Estructura (reporte)" className="w-64">
+          <select className={inputCls} value={reportCode} onChange={(e) => setReportCode(e.target.value)} disabled={loadingStructures}>
+            {structures.map((s) => (
+              <option key={s.code} value={s.code}>{s.code} - {s.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Periodo" className="w-40">
+          <input className={inputCls} value={period} onChange={(e) => setPeriod(e.target.value)} placeholder="MM-AAAA" />
+        </Field>
+        <button
+          onClick={refreshStatus}
+          disabled={loadingStatus}
+          className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50"
+        >
+          {loadingStatus ? <Spinner /> : <RefreshCw className="w-3.5 h-3.5" />} Actualizar
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center">
-              <BarChart3 className="w-5 h-5 text-indigo-600" />
+            <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center">
+              <Upload className="w-5 h-5 text-emerald-600" />
             </div>
-            <h3 className="text-lg font-semibold text-slate-900">Agrupacion de Datos</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Cargar fuente</h3>
           </div>
-          <p className="text-sm text-slate-500 mb-4">
-            Ejecuta agregaciones dinamicas con SUM, GROUP BY y resolucion de conflictos por prioridad de fuente.
-          </p>
-          <button className="w-full px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">
-            Ejecutar Agregacion
-          </button>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Tipo de fuente">
+                <input className={inputCls} value={sourceType} onChange={(e) => setSourceType(e.target.value)} placeholder="rrhh_manual" />
+              </Field>
+              <Field label="Etiqueta (opcional)">
+                <input className={inputCls} value={sourceLabel} onChange={(e) => setSourceLabel(e.target.value)} placeholder="Excel RRHH" />
+              </Field>
+            </div>
+            <Field label={`Registros (JSON) - campos de ${reportCode || "..."}: ${structure ? structure.fields.map((f) => f.field_name).join(", ") : ""}`}>
+              <textarea
+                className={inputCls + " font-mono text-xs"}
+                rows={8}
+                value={recordsJson}
+                onChange={(e) => setRecordsJson(e.target.value)}
+              />
+            </Field>
+            <button
+              onClick={handleIngest}
+              disabled={ingesting}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {ingesting ? <Spinner /> : <Upload className="w-4 h-4" />} Cargar registros
+            </button>
+          </div>
+
+          {sources && (
+            <div className="mt-5 pt-4 border-t border-slate-100">
+              <p className="text-xs font-semibold text-slate-500 uppercase mb-2">Fuentes cargadas ({sources.total_raw_records} registros)</p>
+              {sources.sources.length === 0 ? (
+                <p className="text-sm text-slate-400">Sin fuentes cargadas todavia para este periodo.</p>
+              ) : (
+                <div className="space-y-1">
+                  {sources.sources.map((s: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between text-sm px-3 py-1.5 bg-slate-50 rounded-lg">
+                      <span className="font-medium text-slate-700">{s.source_label || s.source_type}</span>
+                      <span className="text-slate-400 text-xs">{s.source_type} · {s.records} reg.</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+            <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center">
+              <Layers className="w-5 h-5 text-indigo-600" />
             </div>
-            <h3 className="text-lg font-semibold text-slate-900">Conciliacion Contable</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Completitud por campo</h3>
           </div>
-          <p className="text-sm text-slate-500 mb-4">
-            Valida que SUM(aportes) - Total_Contabilidad == 0 antes de generar el XML.
-          </p>
-          <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 mb-4">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              <span className="text-sm font-medium text-emerald-800">
-                Delta = $0.00 - Cuadre Exitoso
-              </span>
-            </div>
-          </div>
-          <button className="w-full px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">
-            Validar Cuadre
-          </button>
+          {!completeness ? (
+            <p className="text-sm text-slate-400">Sin datos todavia.</p>
+          ) : (
+            <>
+              <div
+                className={`mb-3 text-xs font-medium px-3 py-2 rounded-lg flex items-center gap-2 ${
+                  completeness.ready_to_consolidate ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                }`}
+              >
+                {completeness.ready_to_consolidate ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+                {completeness.ready_to_consolidate
+                  ? "Todos los campos obligatorios tienen cobertura en al menos una fuente."
+                  : `${requiredIncomplete.length} campo(s) obligatorios sin cobertura total en las fuentes actuales.`}
+              </div>
+              <div className="max-h-72 overflow-y-auto space-y-1">
+                {completeness.fields.map((f: any) => (
+                  <div key={f.field_name} className="flex items-center gap-2 text-xs">
+                    <span className={`w-40 truncate ${f.is_required ? "font-semibold text-slate-700" : "text-slate-500"}`}>
+                      {f.field_label}
+                    </span>
+                    <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full ${f.coverage_pct === 100 ? "bg-emerald-500" : f.coverage_pct === 0 ? "bg-slate-300" : "bg-amber-500"}`}
+                        style={{ width: `${f.coverage_pct}%` }}
+                      />
+                    </div>
+                    <span className="w-10 text-right text-slate-400">{f.coverage_pct}%</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-        <h3 className="text-lg font-semibold text-slate-900 mb-4">Historial de Consolidaciones</h3>
-        <div className="text-center py-8 text-slate-400">
-          <TrendingUp className="w-12 h-12 mx-auto mb-3 opacity-50" />
-          <p className="text-sm">No hay consolidaciones recientes</p>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-10 h-10 rounded-lg bg-violet-50 flex items-center justify-center">
+            <GitMerge className="w-5 h-5 text-violet-600" />
+          </div>
+          <h3 className="text-lg font-semibold text-slate-900">Consolidar y cruzar</h3>
         </div>
+        <p className="text-sm text-slate-500 mb-3">
+          Selecciona los campos que identifican de forma unica cada registro (llave de cruce entre fuentes).
+          Se completara cada registro combinando todas las fuentes cargadas, se validara contra las reglas
+          de la Circular y, si aplica, contra los reportes de los que depende (ej. que la empresa del afiliado
+          ya este consolidada en 2-001A).
+        </p>
+        <div className="flex flex-wrap gap-2 mb-4">
+          {structure?.fields.map((f) => (
+            <button
+              key={f.field_name}
+              onClick={() => toggleKeyField(f.field_name)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border ${
+                keyFields.includes(f.field_name)
+                  ? "bg-violet-600 text-white border-violet-600"
+                  : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"
+              }`}
+            >
+              {f.field_label}
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={handleConsolidate}
+          disabled={consolidating}
+          className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 disabled:opacity-50"
+        >
+          {consolidating ? <Spinner /> : <GitMerge className="w-4 h-4" />} Consolidar {reportCode}
+        </button>
+
+        {consolidated && consolidated.total > 0 && (
+          <div className="mt-6 pt-4 border-t border-slate-100">
+            <p className="text-xs font-semibold text-slate-500 uppercase mb-2">
+              Resultado consolidado: {consolidated.valid} validos / {consolidated.invalid} con errores (de {consolidated.total})
+            </p>
+            <div className="space-y-1.5 max-h-96 overflow-y-auto">
+              {consolidated.records.map((r: any, idx: number) => (
+                <div key={idx} className="border border-slate-200 rounded-lg overflow-hidden">
+                  <button
+                    onClick={() => setExpandedRow(expandedRow === idx ? null : idx)}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
+                  >
+                    {expandedRow === idx ? <ChevronDown className="w-3.5 h-3.5 text-slate-400" /> : <ChevronRight className="w-3.5 h-3.5 text-slate-400" />}
+                    {r.is_valid ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                    ) : (
+                      <XCircle className="w-4 h-4 text-red-500 shrink-0" />
+                    )}
+                    <span className="truncate text-slate-700">
+                      {Object.entries(r.data)
+                        .filter(([, v]) => v)
+                        .slice(0, 4)
+                        .map(([k, v]) => `${k}=${v}`)
+                        .join("  ·  ")}
+                    </span>
+                    {!r.is_valid && (
+                      <span className="ml-auto text-xs text-red-500 shrink-0">{r.errors?.length} error(es)</span>
+                    )}
+                  </button>
+                  {expandedRow === idx && (
+                    <div className="px-4 pb-3 space-y-2">
+                      {!r.is_valid && (
+                        <ul className="text-xs text-red-600 space-y-0.5 bg-red-50 rounded-lg p-2">
+                          {r.errors.map((e: any, i: number) => (
+                            <li key={i}>• {e.message}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <pre className="text-[11px] bg-slate-50 rounded-lg p-2 overflow-x-auto text-slate-600">
+                        {JSON.stringify(r.data, null, 2)}
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
