@@ -12,6 +12,7 @@ from app.models.auth_and_templates import User, TemplateReport
 from app.models.reports_and_homologation import GeneratedReportRepository
 from app.services.regulatory_spec_service import get_report_structure, validate_records_against_spec
 from app.services.xml_builder_service import build_xml_tree, generate_official_filename
+from app.services.excel_builder_service import build_report_excel
 from app.services.workflow_engine import transition_report_state
 
 # Reglas de integridad referencial entre las 3 estructuras del caso especial
@@ -541,4 +542,88 @@ async def submit_to_workflow(
         "records_sent": len(valid_records),
         "filename": filename,
         "sha256_hash": sha256_hash,
+    }
+
+
+async def get_report_export_data(session: AsyncSession, report_id: str) -> Dict[str, Any]:
+    """Datos comunes para exportar un GeneratedReportRepository (Excel o XML) usando el
+    mismo catalogo de campos que lo valido, para que la descarga siempre refleje las
+    columnas oficiales de la circular en el orden correcto."""
+    result = await session.execute(
+        text(
+            """
+            SELECT g.id, g.period, g.raw_payload_snapshot, t.code, t.name
+            FROM generated_report_repository g
+            JOIN template_reports t ON t.id = g.template_report_id
+            WHERE g.id = :rid
+            """
+        ),
+        {"rid": report_id},
+    )
+    row = result.fetchone()
+    if not row:
+        raise HTTPException(404, "Reporte no encontrado")
+
+    report_code = row[3]
+    structure = await get_report_structure(session, report_code)
+    field_specs = (
+        [{"field_name": f.field_name, "field_label": f.field_label} for f in structure.fields]
+        if structure
+        else []
+    )
+
+    return {
+        "report_id": str(row[0]),
+        "period": row[1],
+        "records": row[2] or [],
+        "report_code": report_code,
+        "report_name": row[4],
+        "field_specs": field_specs,
+    }
+
+
+async def download_report_excel(session: AsyncSession, report_id: str) -> Dict[str, Any]:
+    data = await get_report_export_data(session, report_id)
+    if not data["field_specs"]:
+        raise HTTPException(400, f"No hay catalogo regulatorio cargado para '{data['report_code']}'")
+    content = build_report_excel(data["report_code"], data["records"], data["field_specs"])
+    filename = f"{data['report_code']}_{data['period']}.xlsx".replace("/", "-")
+    return {"content": content, "filename": filename}
+
+
+async def list_report_history(session: AsyncSession, report_code: str) -> Dict[str, Any]:
+    """Historico de un reporte (todas las versiones/periodos generados), consultable por
+    estructura -- usa GeneratedReportRepository, que es donde submit_to_workflow guarda cada
+    envio real, en vez del modelo ReportHeader/ReportDetail que quedo sin usar."""
+    result = await session.execute(
+        text(
+            """
+            SELECT g.id, g.period, g.status, g.is_locked, g.control_totals,
+                   g.created_at, g.reported_at, u.full_name
+            FROM generated_report_repository g
+            JOIN template_reports t ON t.id = g.template_report_id
+            LEFT JOIN users u ON u.id = g.created_by_id
+            WHERE t.code = :report_code
+            ORDER BY g.period DESC, g.created_at DESC
+            """
+        ),
+        {"report_code": report_code},
+    )
+    rows = result.all()
+    return {
+        "report_code": report_code,
+        "total": len(rows),
+        "items": [
+            {
+                "report_id": str(r[0]),
+                "period": r[1],
+                "status": r[2],
+                "is_locked": r[3],
+                "control_totals": r[4] or {},
+                "created_at": r[5].isoformat() if r[5] else None,
+                "reported_at": r[6].isoformat() if r[6] else None,
+                "created_by": r[7],
+            }
+            for r in rows
+        ],
     }

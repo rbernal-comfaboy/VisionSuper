@@ -4,8 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Boxes, Upload, CheckCircle2, XCircle, AlertTriangle, Layers, GitMerge,
   Loader2, RefreshCw, ChevronDown, ChevronRight, Database, Scale, Send, Filter,
+  FileSpreadsheet, FileCode, History,
 } from "lucide-react";
-import { regulatorySpecAPI, multiSourceAPI, dataAssistantAPI } from "@/lib/api";
+import { regulatorySpecAPI, multiSourceAPI, signingAPI, dataAssistantAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ErrorBanner, ToastStack, type Toast } from "@/components/connector-ui";
 
 type FieldSpec = {
@@ -68,6 +69,10 @@ export default function ConsolidationPage() {
   const [submitPeriodoMm, setSubmitPeriodoMm] = useState("01");
   const [submitting, setSubmitting] = useState(false);
   const [submitResult, setSubmitResult] = useState<any>(null);
+  const [downloadingExcel, setDownloadingExcel] = useState(false);
+  const [downloadingXml, setDownloadingXml] = useState(false);
+
+  const [history, setHistory] = useState<any>(null);
 
   const pushToast = (kind: "ok" | "err", text: string) => {
     const id = ++toastId.current;
@@ -105,6 +110,21 @@ export default function ConsolidationPage() {
     setFilterValue("");
     setReconcileResult(null);
     setSubmitResult(null);
+  }, [reportCode]);
+
+  const refreshHistory = async () => {
+    if (!reportCode) return;
+    try {
+      const res = await multiSourceAPI.getHistory(reportCode);
+      setHistory(res.data);
+    } catch {
+      setHistory(null);
+    }
+  };
+
+  useEffect(() => {
+    if (reportCode) refreshHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reportCode]);
 
   const refreshView = async () => {
@@ -197,10 +217,51 @@ export default function ConsolidationPage() {
       const res = await multiSourceAPI.submit(reportCode, period, codCaja, submitAnio, submitPeriodoMm);
       setSubmitResult(res.data);
       pushToast("ok", `Reporte enviado a aprobacion (${res.data.records_sent} registros)`);
+      refreshHistory();
     } catch (e: any) {
       pushToast("err", e?.response?.data?.detail || "Error enviando el reporte a aprobacion");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const triggerBlobDownload = (data: BlobPart, filename: string, mime: string) => {
+    const blob = new Blob([data], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadExcel = async (reportId: string) => {
+    setDownloadingExcel(true);
+    try {
+      const res = await multiSourceAPI.downloadExcel(reportId);
+      triggerBlobDownload(
+        res.data,
+        `${reportCode}_${period}.xlsx`,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      );
+    } catch (e: any) {
+      pushToast("err", "Error descargando el Excel");
+    } finally {
+      setDownloadingExcel(false);
+    }
+  };
+
+  const handleDownloadXml = async (reportId: string) => {
+    setDownloadingXml(true);
+    try {
+      const res = await signingAPI.downloadXml(reportId);
+      triggerBlobDownload(res.data, `${reportCode}_${period}.xml`, "application/xml");
+    } catch (e: any) {
+      pushToast("err", "Error descargando el XML");
+    } finally {
+      setDownloadingXml(false);
     }
   };
 
@@ -671,12 +732,80 @@ export default function ConsolidationPage() {
             {submitting ? <Spinner /> : <Send className="w-4 h-4" />} Enviar {reportCode} a aprobacion
           </button>
           {submitResult && (
-            <div className="mt-3 text-sm px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700">
-              Reporte {submitResult.report_id} enviado — estado: <strong>{submitResult.status}</strong>,{" "}
-              {submitResult.records_sent} registros, archivo {submitResult.filename}
+            <div className="mt-3 space-y-2">
+              <div className="text-sm px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700">
+                Reporte {submitResult.report_id} enviado — estado: <strong>{submitResult.status}</strong>,{" "}
+                {submitResult.records_sent} registros, archivo {submitResult.filename}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleDownloadExcel(submitResult.report_id)}
+                  disabled={downloadingExcel}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50"
+                >
+                  {downloadingExcel ? <Spinner /> : <FileSpreadsheet className="w-3.5 h-3.5" />} Descargar Excel
+                </button>
+                <button
+                  onClick={() => handleDownloadXml(submitResult.report_id)}
+                  disabled={downloadingXml}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50"
+                >
+                  {downloadingXml ? <Spinner /> : <FileCode className="w-3.5 h-3.5" />} Descargar XML
+                </button>
+              </div>
             </div>
           )}
         </div>
+      </div>
+
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center">
+            <History className="w-5 h-5 text-slate-600" />
+          </div>
+          <h3 className="text-lg font-semibold text-slate-900">Historico de {reportCode}</h3>
+        </div>
+        {!history || history.items.length === 0 ? (
+          <p className="text-sm text-slate-400">Sin reportes generados todavia para esta estructura.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="text-sm w-full">
+              <thead className="text-slate-500 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th className="text-left py-2 pr-4">Periodo</th>
+                  <th className="text-left py-2 pr-4">Estado</th>
+                  <th className="text-left py-2 pr-4">Creado por</th>
+                  <th className="text-left py-2 pr-4">Fecha</th>
+                  <th className="text-left py-2 pr-4">Bloqueado</th>
+                  <th className="text-left py-2">Descargar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.items.map((h: any) => (
+                  <tr key={h.report_id} className="border-b border-slate-50">
+                    <td className="py-2 pr-4 font-medium text-slate-700">{h.period}</td>
+                    <td className="py-2 pr-4">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                        {h.status}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-4 text-slate-500">{h.created_by || "-"}</td>
+                    <td className="py-2 pr-4 text-slate-500">{h.created_at ? new Date(h.created_at).toLocaleString("es-CO") : "-"}</td>
+                    <td className="py-2 pr-4">{h.is_locked ? "Si" : "No"}</td>
+                    <td className="py-2 flex gap-2">
+                      <button onClick={() => handleDownloadExcel(h.report_id)} title="Descargar Excel" className="text-slate-400 hover:text-emerald-600">
+                        <FileSpreadsheet className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => handleDownloadXml(h.report_id)} title="Descargar XML" className="text-slate-400 hover:text-indigo-600">
+                        <FileCode className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

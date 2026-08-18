@@ -218,6 +218,9 @@ export const multiSourceAPI = {
     api.post(`/multi-source/reconcile/${reportCode}/${period}`, { field_name: fieldName, control_total: controlTotal }),
   submit: (reportCode: string, period: string, codCaja: string, anio: string, periodoMm: string) =>
     api.post(`/multi-source/submit/${reportCode}/${period}`, { cod_caja: codCaja, anio, periodo_mm: periodoMm }),
+  downloadExcel: (reportId: string) =>
+    api.get(`/multi-source/download-excel/${reportId}`, { responseType: "blob" }),
+  getHistory: (reportCode: string) => api.get(`/multi-source/history/${reportCode}`),
 };
 
 export default api;

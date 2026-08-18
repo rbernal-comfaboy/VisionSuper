@@ -1,6 +1,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -120,3 +121,26 @@ async def submit(
     return await svc.submit_to_workflow(
         db, report_code, period, request.cod_caja, request.anio, request.periodo_mm, current_user,
     )
+
+
+@router.get("/download-excel/{report_id}")
+async def download_excel(
+    report_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    data = await svc.download_report_excel(db, report_id)
+    return Response(
+        content=data["content"],
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{data["filename"]}"'},
+    )
+
+
+@router.get("/history/{report_code}")
+async def get_history(
+    report_code: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.list_report_history(db, report_code)
