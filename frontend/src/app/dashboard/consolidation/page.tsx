@@ -29,7 +29,10 @@ export default function ConsolidationPage() {
   const [structures, setStructures] = useState<Structure[]>([]);
   const [loadingStructures, setLoadingStructures] = useState(true);
   const [reportCode, setReportCode] = useState("");
-  const [period, setPeriod] = useState("01-2026");
+  // Formato AAAA-MM, igual que usa el Wizard (state.anio-state.periodo) -- ambos escriben/leen
+  // los mismos staging_raw_records/staging_consolidated por report_code+period, asi que el
+  // formato debe coincidir exactamente o cada uno ve datos distintos para "el mismo" periodo.
+  const [period, setPeriod] = useState("2026-01");
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
   const [error, setError] = useState("");
@@ -360,7 +363,7 @@ export default function ConsolidationPage() {
           </select>
         </Field>
         <Field label="Periodo" className="w-40">
-          <input className={inputCls} value={period} onChange={(e) => setPeriod(e.target.value)} placeholder="MM-AAAA" />
+          <input className={inputCls} value={period} onChange={(e) => setPeriod(e.target.value)} placeholder="AAAA-MM" />
         </Field>
         <button
           onClick={refreshStatus}
@@ -383,6 +386,7 @@ export default function ConsolidationPage() {
             reportCode={reportCode}
             period={period}
             sources={sources}
+            fields={structure?.fields}
             onIngested={refreshStatus}
             pushToast={pushToast}
           />

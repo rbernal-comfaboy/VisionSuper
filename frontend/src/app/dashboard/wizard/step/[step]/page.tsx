@@ -308,6 +308,7 @@ export default function WizardStepPage() {
               reportCode={reportCode}
               period={period}
               sources={msSources}
+              fields={columnConfigs.map((c) => ({ field_name: c.field, field_label: c.header_name }))}
               onIngested={refreshMsStatus}
               pushToast={(kind, text) => (kind === "ok" ? setSuccessMsg(text) : setError(text))}
             />

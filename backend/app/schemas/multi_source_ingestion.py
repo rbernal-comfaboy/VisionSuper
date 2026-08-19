@@ -49,3 +49,12 @@ class ManualOverrideRequest(BaseModel):
 
 class PriorityRulesRequest(BaseModel):
     rules: Dict[str, List[str]]
+
+
+class PreviewSqlRequest(BaseModel):
+    connection_id: str
+    sql: str
+
+
+class ColumnMappingRequest(BaseModel):
+    mapping: Dict[str, Optional[str]]

@@ -47,6 +47,87 @@ CROSS_REFERENCE_RULES: Dict[str, List[Dict[str, Any]]] = {
 }
 
 
+async def get_column_mapping(session: AsyncSession, report_code: str, source_type: str) -> Dict[str, Optional[str]]:
+    result = await session.execute(
+        text(
+            "SELECT source_column, field_name FROM source_column_mapping "
+            "WHERE report_code = :rc AND source_type = :st"
+        ),
+        {"rc": report_code, "st": source_type},
+    )
+    return {r[0]: r[1] for r in result.all()}
+
+
+async def set_column_mapping(
+    session: AsyncSession, report_code: str, source_type: str, mapping: Dict[str, Optional[str]]
+) -> Dict[str, Optional[str]]:
+    structure = await get_report_structure(session, report_code)
+    if structure is None:
+        raise HTTPException(404, f"No existe especificacion regulatoria para '{report_code}'")
+    valid_field_names = {f.field_name for f in structure.fields}
+    for source_column, field_name in mapping.items():
+        if field_name and field_name not in valid_field_names:
+            raise HTTPException(400, f"'{field_name}' no es un campo valido de '{report_code}'")
+        await session.execute(
+            text(
+                """
+                INSERT INTO source_column_mapping (id, report_code, source_type, source_column, field_name, updated_at)
+                VALUES (:id, :rc, :st, :col, :field, now())
+                ON CONFLICT (report_code, source_type, source_column)
+                DO UPDATE SET field_name = :field, updated_at = now()
+                """
+            ),
+            {"id": str(uuid.uuid4()), "rc": report_code, "st": source_type, "col": source_column, "field": field_name},
+        )
+    await session.commit()
+    return await get_column_mapping(session, report_code, source_type)
+
+
+def _apply_column_mapping(record: Dict[str, Any], mapping: Dict[str, Optional[str]]) -> Dict[str, Any]:
+    """Renombra las claves de un registro segun el mapeo guardado (columna de origen -> campo
+    regulatorio). Una columna mapeada a None se descarta (\"ignorar columna\"); una columna sin
+    entrada en el mapeo se deja tal cual (para no perder datos de fuentes que ya usan el nombre
+    correcto o que aun no fueron mapeadas)."""
+    if not mapping:
+        return record
+    out: Dict[str, Any] = {}
+    for key, value in record.items():
+        if key in mapping:
+            target = mapping[key]
+            if target:
+                out[target] = value
+            # target None -> columna ignorada explicitamente, se descarta
+        else:
+            out[key] = value
+    return out
+
+
+async def remap_existing_records(
+    session: AsyncSession, report_code: str, period: str, source_type: str, mapping: Dict[str, Optional[str]]
+) -> Dict[str, Any]:
+    """Corrige el mapeo de una fuente que ya se cargo con nombres de columna equivocados, sin
+    tener que volver a subir el archivo -- renombra las claves de record_data en sitio para
+    todas las filas de esa fuente/periodo ya insertadas en staging_raw_records."""
+    await set_column_mapping(session, report_code, source_type, mapping)
+
+    result = await session.execute(
+        text(
+            "SELECT id, record_data FROM staging_raw_records "
+            "WHERE report_code = :rc AND period = :period AND source_type = :st"
+        ),
+        {"rc": report_code, "period": period, "st": source_type},
+    )
+    rows = result.all()
+    for row_id, record_data in rows:
+        remapped = _apply_column_mapping(record_data, mapping)
+        await session.execute(
+            text("UPDATE staging_raw_records SET record_data = CAST(:data AS JSONB) WHERE id = :id"),
+            {"data": json.dumps(remapped), "id": str(row_id)},
+        )
+    await session.commit()
+    return {"ok": True, "remapped": len(rows)}
+
+
 async def _apply_homologations(
     session: AsyncSession, structure, record: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -89,6 +170,13 @@ async def ingest_source_records(
     structure = await get_report_structure(session, report_code)
     if structure is None:
         raise HTTPException(404, f"No existe especificacion regulatoria para '{report_code}'")
+
+    # Si ya existe un mapeo guardado para este source_type (de una carga anterior de la misma
+    # fuente), se aplica automaticamente -- asi el usuario no tiene que remapear cada vez que
+    # sube la misma fuente (ej. el reporte contable mensual siempre trae las mismas columnas).
+    column_mapping = await get_column_mapping(session, report_code, source_type)
+    if column_mapping:
+        records = [_apply_column_mapping(r, column_mapping) for r in records]
 
     records = [await _apply_homologations(session, structure, r) for r in records]
 
@@ -480,18 +568,7 @@ def _parse_xml_records(content: bytes) -> List[Dict[str, Any]]:
     return records
 
 
-async def ingest_from_file(
-    session: AsyncSession,
-    report_code: str,
-    period: str,
-    source_type: str,
-    source_label: Optional[str],
-    filename: str,
-    content: bytes,
-    user: User,
-) -> Dict[str, Any]:
-    """Sube un archivo (Excel/CSV/XML) directamente como fuente, sin tener que pegar JSON a
-    mano -- mismo camino de ingest_source_records despues de convertir el archivo a filas."""
+def _parse_file_records(filename: str, content: bytes) -> List[Dict[str, Any]]:
     lower = filename.lower()
     if lower.endswith((".xlsx", ".xls")):
         records = _parse_excel_records(content)
@@ -504,7 +581,61 @@ async def ingest_from_file(
 
     if not records:
         raise HTTPException(400, f"El archivo '{filename}' no contiene filas de datos")
+    return records
 
+
+def _preview_records(records: List[Dict[str, Any]], sample_size: int = 5) -> Dict[str, Any]:
+    columns: List[str] = []
+    seen = set()
+    for r in records[:sample_size]:
+        for k in r.keys():
+            if k not in seen:
+                seen.add(k)
+                columns.append(k)
+    return {"columns": columns, "sample_rows": records[:sample_size], "total_rows": len(records)}
+
+
+async def preview_file(filename: str, content: bytes) -> Dict[str, Any]:
+    """Parsea un archivo sin insertar nada -- para mostrar las columnas detectadas y dejar que
+    el usuario las mapee a los campos reales antes de cargar la fuente de verdad."""
+    records = _parse_file_records(filename, content)
+    return _preview_records(records)
+
+
+async def preview_sql(session: AsyncSession, connection_id: str, sql: str) -> Dict[str, Any]:
+    """Ejecuta la consulta sin insertar nada, mismo proposito que preview_file pero para la
+    fuente 'Consulta SQL'."""
+    from app.models.data_assistant import DataConnection
+    from app.services import connector_service
+
+    connection = await session.get(DataConnection, connection_id)
+    if connection is None or not connection.is_active:
+        raise HTTPException(404, f"No existe la conexion '{connection_id}'")
+    config = {**connection.config, "sql": sql}
+    try:
+        df = await connector_service.extract_data(connection.connector_type, config)
+    except Exception as e:
+        raise HTTPException(400, f"Error ejecutando la consulta: {e}")
+
+    records = df.to_dict(orient="records")
+    if not records:
+        raise HTTPException(400, "La consulta no devolvio filas")
+    return _preview_records(records)
+
+
+async def ingest_from_file(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    source_type: str,
+    source_label: Optional[str],
+    filename: str,
+    content: bytes,
+    user: User,
+) -> Dict[str, Any]:
+    """Sube un archivo (Excel/CSV/XML) directamente como fuente, sin tener que pegar JSON a
+    mano -- mismo camino de ingest_source_records despues de convertir el archivo a filas."""
+    records = _parse_file_records(filename, content)
     return await ingest_source_records(session, report_code, period, source_type, source_label, records, user)
 
 

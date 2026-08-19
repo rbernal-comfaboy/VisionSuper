@@ -255,6 +255,21 @@ export const multiSourceAPI = {
   getPriorityRules: (reportCode: string) => api.get(`/multi-source/priority-rules/${reportCode}`),
   setPriorityRules: (reportCode: string, rules: Record<string, string[]>) =>
     api.put(`/multi-source/priority-rules/${reportCode}`, { rules }),
+  previewFile: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api.post(`/multi-source/sources/preview-file`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  previewSql: (connectionId: string, sql: string) =>
+    api.post(`/multi-source/sources/preview-sql`, { connection_id: connectionId, sql }),
+  getColumnMapping: (reportCode: string, sourceType: string) =>
+    api.get(`/multi-source/column-mapping/${reportCode}/${sourceType}`),
+  setColumnMapping: (reportCode: string, sourceType: string, mapping: Record<string, string | null>) =>
+    api.put(`/multi-source/column-mapping/${reportCode}/${sourceType}`, { mapping }),
+  remapSource: (reportCode: string, period: string, sourceType: string, mapping: Record<string, string | null>) =>
+    api.post(`/multi-source/sources/remap/${reportCode}/${period}/${sourceType}`, { mapping }),
 };
 
 export const templateReportsAPI = {

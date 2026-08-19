@@ -7,11 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.models.auth_and_templates import User
 from app.schemas.multi_source_ingestion import (
+    ColumnMappingRequest,
     ConsolidateRequest,
     IngestFromEtlRequest,
     IngestFromSqlRequest,
     IngestSourceRequest,
     ManualOverrideRequest,
+    PreviewSqlRequest,
     PriorityRulesRequest,
     ReconcileRequest,
     SubmitToWorkflowRequest,
@@ -89,6 +91,57 @@ async def ingest_from_file(
     return await svc.ingest_from_file(
         db, report_code, period, source_type, source_label, file.filename, content, current_user,
     )
+
+
+@router.post("/sources/preview-file")
+async def preview_file(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    content = await file.read()
+    return await svc.preview_file(file.filename, content)
+
+
+@router.post("/sources/preview-sql")
+async def preview_sql(
+    request: PreviewSqlRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.preview_sql(db, request.connection_id, request.sql)
+
+
+@router.get("/column-mapping/{report_code}/{source_type}")
+async def get_column_mapping(
+    report_code: str,
+    source_type: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.get_column_mapping(db, report_code, source_type)
+
+
+@router.put("/column-mapping/{report_code}/{source_type}")
+async def set_column_mapping(
+    report_code: str,
+    source_type: str,
+    request: ColumnMappingRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.set_column_mapping(db, report_code, source_type, request.mapping)
+
+
+@router.post("/sources/remap/{report_code}/{period}/{source_type}")
+async def remap_source(
+    report_code: str,
+    period: str,
+    source_type: str,
+    request: ColumnMappingRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.remap_existing_records(db, report_code, period, source_type, request.mapping)
 
 
 @router.post("/sources-from-sql/{report_code}/{period}")
