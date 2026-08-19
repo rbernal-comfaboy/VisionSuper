@@ -6,12 +6,12 @@ import Link from "next/link";
 import { useWizard } from "@/components/wizard/WizardContext";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, AlertCircle,
-  Loader2, Send, Upload, FileText, Database,
+  Loader2, Send, Upload, FileText,
   ShieldCheck, Settings, BarChart3,
 } from "lucide-react";
-import { DataGridWeb } from "@/components/DataGridWeb";
-import { columnConfigAPI, consolidationAPI, workflowAPI, regulatorySpecAPI, wizardAPI } from "@/lib/api";
+import { columnConfigAPI, regulatorySpecAPI, multiSourceAPI } from "@/lib/api";
 import SigningPanel from "@/components/signing/SigningPanel";
+import SourceLoader from "@/components/multi-source/SourceLoader";
 import type { ColumnValidation } from "@/types/column-config";
 
 const FALLBACK_CONFIGS: ColumnValidation[] = [
@@ -32,17 +32,48 @@ export default function WizardStepPage() {
   const searchParams = useSearchParams();
   const stepNum = Number(params.step) || 1;
   const wid = searchParams.get("wid");
-  const { state, setStep, setRowData, setValidationErrors, setConsolidated, setReconciled, setXmlGenerated, setSigned, saveStep, finishWizard, loadWizard } = useWizard();
+  const { state, setStep, setRowData, setConsolidated, setReconciled, setXmlGenerated, setSigned, saveStep, finishWizard, loadWizard } = useWizard();
 
   const [loading, setLoading] = useState(false);
   const [columnConfigs, setColumnConfigs] = useState<ColumnValidation[]>(FALLBACK_CONFIGS);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  const [controlTotal, setControlTotal] = useState("1000000");
-  const [file, setFile] = useState<File | null>(null);
-  const [uploadingFile, setUploadingFile] = useState(false);
   const [observations, setObservations] = useState("");
+
+  // El motor de ingesta/consolidacion es el mismo que usa la pantalla de Consolidacion
+  // (multi-source): el wizard solo scopea report_code/period al reporte que se esta
+  // diligenciando, para no duplicar la logica de cruce, homologacion y validacion.
+  const reportCode = state.template_code;
+  const period = `${state.anio}-${state.periodo}`;
+
+  const [msSources, setMsSources] = useState<any>(null);
+  const [msCompleteness, setMsCompleteness] = useState<any>(null);
+  const [msKeyFields, setMsKeyFields] = useState<string[]>([]);
+  const [msConsolidating, setMsConsolidating] = useState(false);
+  const [msCompletionSummary, setMsCompletionSummary] = useState<any>(null);
+  const [msReconcileField, setMsReconcileField] = useState("");
+  const [msControlTotal, setMsControlTotal] = useState("1000000");
+  const [msReconciling, setMsReconciling] = useState(false);
+  const [msReconcileResult, setMsReconcileResult] = useState<any>(null);
+
+  const refreshMsStatus = async () => {
+    if (!reportCode || !period) return;
+    try {
+      const [srcRes, compRes] = await Promise.all([
+        multiSourceAPI.getSources(reportCode, period),
+        multiSourceAPI.getCompleteness(reportCode, period),
+      ]);
+      setMsSources(srcRes.data);
+      setMsCompleteness(compRes.data);
+    } catch {
+      // sin fuentes cargadas todavia, se deja en null
+    }
+  };
+
+  useEffect(() => {
+    if (stepNum === 3 || stepNum === 4) refreshMsStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepNum, reportCode, period]);
 
   useEffect(() => {
     if (wid) {
@@ -85,13 +116,6 @@ export default function WizardStepPage() {
     }
   };
 
-  const columns = columnConfigs.map((c) => ({
-    headerName: c.header_name,
-    field: c.field,
-    editable: c.editable !== false,
-    width: c.width || 150,
-  }));
-
   const handleStepAction = async (nextStep: number) => {
     setError(null);
     if (stepNum === 1) {
@@ -102,8 +126,8 @@ export default function WizardStepPage() {
       }
     }
     if (stepNum === 3) {
-      if (state.rowData.length === 0) {
-        setError("Debe cargar al menos un registro antes de continuar");
+      if (!msSources || msSources.total_raw_records === 0) {
+        setError("Debe cargar al menos una fuente de datos antes de continuar");
         return;
       }
     }
@@ -129,82 +153,53 @@ export default function WizardStepPage() {
     }
   };
 
-  const handleUploadFile = async () => {
-    if (!file) return;
-    setUploadingFile(true);
+  const toggleMsKeyField = (name: string) => {
+    setMsKeyFields((kf) => (kf.includes(name) ? kf.filter((f) => f !== name) : [...kf, name]));
+  };
+
+  const handleMsConsolidate = async () => {
+    if (msKeyFields.length === 0) {
+      setError("Selecciona al menos un campo llave para cruzar los registros (ej. Tipo y Numero de Identificacion)");
+      return;
+    }
+    setMsConsolidating(true);
     setError(null);
     try {
-      const resp = await wizardAPI.parseFile(file);
-      const rows = (resp.data?.rows || []).map((row: any, i: number) => ({ id: Date.now() + i, ...row }));
-      setRowData([...state.rowData, ...rows]);
-      setSuccessMsg(`${rows.length} fila(s) cargadas desde '${file.name}'`);
-      setFile(null);
-    } catch (e: any) {
-      setError(e?.response?.data?.detail || "Error leyendo el archivo");
-    } finally {
-      setUploadingFile(false);
-    }
-  };
-
-  const handleConsolidate = async () => {
-    if (!state.wizard_id) return;
-    setLoading(true);
-    try {
-      const resp = await consolidationAPI.aggregate({
-        template_code: state.template_code,
-        period: `${state.anio}-${state.periodo}`,
-        group_by_keys: ["entidad", "tipo_aporte"],
-        sum_columns: ["aporte_total", "num_afiliados"],
-      });
+      const res = await multiSourceAPI.consolidate(reportCode, period, msKeyFields);
       setConsolidated(true);
-      setSuccessMsg(`Consolidacion ejecutada: ${resp.data.rows_consolidated} registros agrupados`);
-    } catch {
-      setError("Error al ejecutar consolidacion");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleReconcile = async () => {
-    if (!state.wizard_id) return;
-    setLoading(true);
-    try {
-      const total = parseFloat(controlTotal) || 0;
-      const resp = await consolidationAPI.reconcile(state.wizard_id, total);
-      setReconciled(true, 0);
-      setSuccessMsg(resp.data.message);
+      setSuccessMsg(
+        `Consolidado: ${res.data.consolidated_records} registro(s) (${res.data.valid_records} validos, ${res.data.invalid_records} con errores)`
+      );
+      // Los registros validos consolidados alimentan el resumen (Paso 5) y la firma digital,
+      // que necesita los datos finales del reporte, no la fuente cruda.
+      const viewRes = await multiSourceAPI.getView(reportCode, period);
+      setRowData(viewRes.data.records.filter((r: any) => r.is_valid).map((r: any, i: number) => ({ id: i, ...r.data })));
+      const summaryRes = await multiSourceAPI.getCompletionSummary(reportCode, period);
+      setMsCompletionSummary(summaryRes.data);
     } catch (e: any) {
-      const detail = e?.response?.data?.detail;
-      if (detail?.is_squared === false) {
-        setReconciled(false, detail.difference_delta);
-        setError(detail.message);
-      } else {
-        setError("Error al ejecutar cuadre contable");
-      }
+      setError(e?.response?.data?.detail || "Error consolidando");
     } finally {
-      setLoading(false);
+      setMsConsolidating(false);
     }
   };
 
-  const handleGenerateXML = async () => {
-    if (!state.wizard_id) return;
-    setLoading(true);
+  const handleMsReconcile = async () => {
+    if (!msReconcileField || !msControlTotal) {
+      setError("Selecciona el campo y el total de control");
+      return;
+    }
+    setMsReconciling(true);
+    setError(null);
     try {
-      await workflowAPI.generateXML({
-        report_id: state.wizard_id,
-        template_code: state.template_code,
-        cod_caja: state.cod_caja,
-        cod_archivo: state.cod_archivo,
-        periodo: state.periodo,
-        anio: state.anio,
-        records: state.rowData,
-      });
-      setXmlGenerated(true);
-      setSuccessMsg("XML generado con nomenclatura oficial");
-    } catch {
-      setError("Error al generar XML");
+      const res = await multiSourceAPI.reconcile(reportCode, period, msReconcileField, parseFloat(msControlTotal));
+      setMsReconcileResult(res.data);
+      setReconciled(res.data.is_squared, res.data.difference_delta);
+      if (res.data.is_squared) setSuccessMsg(res.data.message);
+      else setError(res.data.message);
+    } catch (e: any) {
+      setError(e?.response?.data?.detail || "Error en el cuadre contable");
     } finally {
-      setLoading(false);
+      setMsReconciling(false);
     }
   };
 
@@ -306,94 +301,103 @@ export default function WizardStepPage() {
           </div>
         )}
 
-        {/* PASO 3: Carga de Datos */}
+        {/* PASO 3: Carga de Datos (motor multi-fuente, igual que Consolidacion) */}
         {stepNum === 3 && (
           <div className="space-y-5">
-            <div className="flex gap-3">
-              <div className="flex-1 border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors">
-                <input id="excel-input" type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-                <div className="cursor-pointer" onClick={() => document.getElementById("excel-input")?.click()}>
-                  <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                  <p className="text-sm text-slate-600 font-medium">Excel / CSV</p>
-                  <p className="text-xs text-slate-400">{file ? file.name : "Click para seleccionar archivo"}</p>
-                </div>
-                {file && (
-                  <button
-                    onClick={handleUploadFile}
-                    disabled={uploadingFile}
-                    className="mt-3 w-full px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
-                  >
-                    {uploadingFile ? "Cargando..." : "Cargar a la grilla"}
-                  </button>
-                )}
-              </div>
-              <Link href="/dashboard/ingestion/external-db" className="flex-1 border-2 border-slate-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors">
-                <Database className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <p className="text-sm text-slate-600 font-medium">BD Externa</p>
-                <p className="text-xs text-slate-400">Conectar y extraer datos</p>
-              </Link>
-            </div>
+            <SourceLoader
+              reportCode={reportCode}
+              period={period}
+              sources={msSources}
+              onIngested={refreshMsStatus}
+              pushToast={(kind, text) => (kind === "ok" ? setSuccessMsg(text) : setError(text))}
+            />
 
-            <div>
-              <div className="flex justify-between items-center mb-2">
-                <h3 className="text-sm font-semibold text-slate-900">Captura Manual (Web Grid)</h3>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => {
-                      const newRow: Record<string, any> = { id: Date.now() };
-                      for (const c of columnConfigs) newRow[c.field] = c.default_value ?? "";
-                      setRowData([...state.rowData, newRow]);
-                    }}
-                    className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50">+ Fila</button>
-                  <button onClick={() => { if (state.rowData.length > 0) setRowData(state.rowData.slice(0, -1)) }}
-                    className="px-3 py-1.5 border border-red-300 text-red-600 rounded-lg text-xs font-medium hover:bg-red-50">- Eliminar</button>
+            {msCompleteness && (
+              <div className="pt-4 border-t border-slate-100">
+                <p className="text-xs font-semibold text-slate-500 uppercase mb-2">Completitud por campo</p>
+                <div className="max-h-56 overflow-y-auto space-y-1">
+                  {msCompleteness.fields.map((f: any) => (
+                    <div key={f.field_name} className="flex items-center gap-2 text-xs">
+                      <span className={`w-44 truncate ${f.is_required ? "font-semibold text-slate-700" : "text-slate-500"}`}>{f.field_label}</span>
+                      <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full ${f.coverage_pct === 100 ? "bg-emerald-500" : f.coverage_pct === 0 ? "bg-slate-300" : "bg-amber-500"}`}
+                          style={{ width: `${f.coverage_pct}%` }}
+                        />
+                      </div>
+                      <span className="w-10 text-right text-slate-400">{f.coverage_pct}%</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-              <DataGridWeb
-                rowData={state.rowData}
-                columnDefs={columns}
-                onCellValueChanged={(e) => {
-                  const newData = [...state.rowData];
-                  const idx = newData.findIndex((r) => r.id === e.data.id);
-                  if (idx !== -1) { newData[idx] = { ...e.data }; setRowData(newData); }
-                }}
-                columnConfigs={columnConfigs}
-                onValidationErrors={setValidationErrors}
-              />
-              <p className="text-xs text-slate-400 text-center mt-2">{state.rowData.length} registros cargados</p>
-            </div>
+            )}
           </div>
         )}
 
-        {/* PASO 4: Validar y Consolidar */}
+        {/* PASO 4: Validar y Consolidar (motor multi-fuente) */}
         {stepNum === 4 && (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className={`p-5 rounded-xl border ${state.consolidated ? "bg-emerald-50 border-emerald-200" : "bg-slate-50 border-slate-200"}`}>
-                <div className="flex items-center gap-2 mb-2">
-                  {state.consolidated ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertCircle className="w-5 h-5 text-amber-600" />}
-                  <h3 className="font-semibold text-slate-900">Consolidacion</h3>
-                </div>
-                <p className="text-sm text-slate-600 mb-3">Agrupa registros por entidad y tipo de aporte</p>
-                <button onClick={handleConsolidate} disabled={loading || state.consolidated}
-                  className="w-full px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
-                  {loading ? "Ejecutando..." : state.consolidated ? "Completado" : "Ejecutar Consolidacion"}
-                </button>
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+              <h3 className="font-semibold text-slate-900 mb-2">Campos llave para cruzar las fuentes</h3>
+              <p className="text-sm text-slate-500 mb-3">Selecciona los campos que identifican de forma unica cada registro (ej. Tipo y Numero de Identificacion).</p>
+              <div className="flex flex-wrap gap-2 mb-3">
+                {columnConfigs.map((c) => (
+                  <button
+                    key={c.field}
+                    onClick={() => toggleMsKeyField(c.field)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium border ${
+                      msKeyFields.includes(c.field) ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"
+                    }`}
+                  >
+                    {c.header_name}
+                  </button>
+                ))}
               </div>
+              <button onClick={handleMsConsolidate} disabled={msConsolidating}
+                className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+                {msConsolidating ? "Consolidando..." : "Ejecutar Consolidacion y Cruce"}
+              </button>
+            </div>
 
+            {msCompletionSummary && (
+              <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                <h3 className="font-semibold text-slate-900 mb-2">Avance del diligenciamiento</h3>
+                <p className="text-sm text-slate-600">
+                  <strong>{msCompletionSummary.complete}</strong> de <strong>{msCompletionSummary.total}</strong> registros completos
+                  {msCompletionSummary.incomplete > 0 && (
+                    <> — <strong className="text-amber-600">{msCompletionSummary.incomplete}</strong> con campos faltantes (
+                    <Link href="/dashboard/consolidation" className="text-indigo-600 hover:underline">completar en Consolidacion</Link>).</>
+                  )}
+                </p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className={`p-5 rounded-xl border ${state.reconciled ? "bg-emerald-50 border-emerald-200" : "bg-slate-50 border-slate-200"}`}>
                 <div className="flex items-center gap-2 mb-2">
                   {state.reconciled ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertCircle className="w-5 h-5 text-amber-600" />}
                   <h3 className="font-semibold text-slate-900">Cuadre Contable</h3>
                 </div>
-                <div className="mb-3">
-                  <label className="text-xs text-slate-500">Total Contabilidad (Semilla)</label>
-                  <input type="number" value={controlTotal} onChange={(e) => setControlTotal(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm mt-1" />
+                <div className="grid grid-cols-2 gap-2 mb-3">
+                  <div>
+                    <label className="text-xs text-slate-500">Campo numerico</label>
+                    <select value={msReconcileField} onChange={(e) => setMsReconcileField(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm mt-1">
+                      <option value="">Seleccionar...</option>
+                      {columnConfigs.filter((c) => c.data_type === "decimal").map((c) => (
+                        <option key={c.field} value={c.field}>{c.header_name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-slate-500">Total de control</label>
+                    <input type="number" value={msControlTotal} onChange={(e) => setMsControlTotal(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm mt-1" />
+                  </div>
                 </div>
-                <button onClick={handleReconcile} disabled={loading || !state.consolidated || state.reconciled}
+                <button onClick={handleMsReconcile} disabled={msReconciling || !state.consolidated}
                   className="w-full px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
-                  {loading ? "Validando..." : state.reconciled ? "Delta = $0" : "Validar Cuadre"}
+                  {msReconciling ? "Validando..." : state.reconciled ? `Cuadrado (delta $${state.delta.toFixed(2)})` : "Validar Cuadre"}
                 </button>
               </div>
 
@@ -401,12 +405,8 @@ export default function WizardStepPage() {
                 <h3 className="font-semibold text-slate-900 mb-3">Estado de Validaciones</h3>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-sm">
-                    {state.rowData.length > 0 ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <AlertCircle className="w-4 h-4 text-slate-400" />}
-                    <span>Datos cargados ({state.rowData.length} registros)</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    {state.validationErrors.length === 0 && state.rowData.length > 0 ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : state.rowData.length > 0 ? <AlertCircle className="w-4 h-4 text-red-500" /> : <AlertCircle className="w-4 h-4 text-slate-400" />}
-                    <span>Validaciones: {state.validationErrors.length} errores</span>
+                    {msSources && msSources.total_raw_records > 0 ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <AlertCircle className="w-4 h-4 text-slate-400" />}
+                    <span>Fuentes cargadas ({msSources?.total_raw_records || 0} registros)</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm">
                     {state.consolidated ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <AlertCircle className="w-4 h-4 text-slate-400" />}

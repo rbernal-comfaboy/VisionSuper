@@ -3,11 +3,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Boxes, Upload, CheckCircle2, XCircle, AlertTriangle, Layers, GitMerge,
-  Loader2, RefreshCw, ChevronDown, ChevronRight, Database, Scale, Send, Filter,
-  FileSpreadsheet, FileCode, History, FileUp, Terminal, ListOrdered, ClipboardCheck, Pencil, Check, X,
+  Loader2, RefreshCw, ChevronDown, ChevronRight, Scale, Send, Filter,
+  FileSpreadsheet, FileCode, History, ListOrdered, ClipboardCheck, Pencil, Check, X,
 } from "lucide-react";
-import { regulatorySpecAPI, multiSourceAPI, signingAPI, dataAssistantAPI } from "@/lib/api";
+import { regulatorySpecAPI, multiSourceAPI, signingAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ErrorBanner, ToastStack, type Toast } from "@/components/connector-ui";
+import SourceLoader from "@/components/multi-source/SourceLoader";
 
 type FieldSpec = {
   field_name: string;
@@ -33,11 +34,6 @@ export default function ConsolidationPage() {
   const toastId = useRef(0);
   const [error, setError] = useState("");
 
-  const [sourceType, setSourceType] = useState("");
-  const [sourceLabel, setSourceLabel] = useState("");
-  const [recordsJson, setRecordsJson] = useState("[\n  {\n    \n  }\n]");
-  const [ingesting, setIngesting] = useState(false);
-
   const [sources, setSources] = useState<any>(null);
   const [completeness, setCompleteness] = useState<any>(null);
   const [consolidated, setConsolidated] = useState<any>(null);
@@ -46,24 +42,6 @@ export default function ConsolidationPage() {
   const [keyFields, setKeyFields] = useState<string[]>([]);
   const [consolidating, setConsolidating] = useState(false);
   const [expandedRow, setExpandedRow] = useState<number | null>(null);
-
-  const [pipelines, setPipelines] = useState<any[]>([]);
-  const [etlPipelineTable, setEtlPipelineTable] = useState("");
-  const [etlSourceType, setEtlSourceType] = useState("");
-  const [etlSourceLabel, setEtlSourceLabel] = useState("");
-  const [ingestingEtl, setIngestingEtl] = useState(false);
-
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [uploadSourceType, setUploadSourceType] = useState("");
-  const [uploadSourceLabel, setUploadSourceLabel] = useState("");
-  const [uploading, setUploading] = useState(false);
-
-  const [connections, setConnections] = useState<any[]>([]);
-  const [sqlConnectionId, setSqlConnectionId] = useState("");
-  const [sqlText, setSqlText] = useState("");
-  const [sqlSourceType, setSqlSourceType] = useState("");
-  const [sqlSourceLabel, setSqlSourceLabel] = useState("");
-  const [sqlIngesting, setSqlIngesting] = useState(false);
 
   const [priorityRules, setPriorityRules] = useState<Record<string, string[]>>({});
   const [savingPriority, setSavingPriority] = useState(false);
@@ -114,13 +92,6 @@ export default function ConsolidationPage() {
         setLoadingStructures(false);
       }
     })();
-    dataAssistantAPI.pipelines().then((res) => {
-      setPipelines((res.data || []).filter((p: any) => p.cache_table));
-    }).catch(() => {});
-    dataAssistantAPI.connections().then((res) => {
-      const list = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.items) ? res.data.items : [];
-      setConnections(list);
-    }).catch(() => {});
   }, []);
 
   const structure = useMemo(() => structures.find((s) => s.code === reportCode) || null, [structures, reportCode]);
@@ -211,31 +182,6 @@ export default function ConsolidationPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reportCode, period]);
 
-  const handleIngestFromEtl = async () => {
-    if (!etlPipelineTable) {
-      pushToast("err", "Selecciona un pipeline de ETL Visual con tabla generada");
-      return;
-    }
-    if (!etlSourceType.trim()) {
-      pushToast("err", "Indica un tipo de fuente para este pipeline");
-      return;
-    }
-    setIngestingEtl(true);
-    try {
-      const res = await multiSourceAPI.ingestFromEtl(reportCode, period, {
-        source_type: etlSourceType,
-        source_label: etlSourceLabel || null,
-        cache_table: etlPipelineTable,
-      });
-      pushToast("ok", `${res.data.inserted} registro(s) traidos desde el pipeline`);
-      refreshStatus();
-    } catch (e: any) {
-      pushToast("err", e?.response?.data?.detail || "Error traendo datos del pipeline");
-    } finally {
-      setIngestingEtl(false);
-    }
-  };
-
   const handleReconcile = async () => {
     if (!reconcileField || !controlTotal) {
       pushToast("err", "Selecciona el campo y el total de control");
@@ -304,90 +250,6 @@ export default function ConsolidationPage() {
       pushToast("err", "Error descargando el XML");
     } finally {
       setDownloadingXml(false);
-    }
-  };
-
-  const handleIngest = async () => {
-    let records: any[];
-    try {
-      records = JSON.parse(recordsJson);
-      if (!Array.isArray(records)) throw new Error("Debe ser un arreglo de objetos");
-    } catch (e: any) {
-      pushToast("err", "El JSON de registros no es valido: " + e.message);
-      return;
-    }
-    if (!sourceType.trim()) {
-      pushToast("err", "Indica un tipo de fuente (ej. rrhh_manual, contabilidad)");
-      return;
-    }
-    setIngesting(true);
-    try {
-      const res = await multiSourceAPI.ingestSource({
-        report_code: reportCode,
-        period,
-        source_type: sourceType,
-        source_label: sourceLabel || null,
-        records,
-      });
-      pushToast("ok", `${res.data.inserted} registro(s) cargados desde '${sourceType}'`);
-      setRecordsJson("[\n  {\n    \n  }\n]");
-      refreshStatus();
-    } catch (e: any) {
-      pushToast("err", e?.response?.data?.detail || "Error cargando la fuente");
-    } finally {
-      setIngesting(false);
-    }
-  };
-
-  const handleUploadFile = async () => {
-    if (!uploadFile) {
-      pushToast("err", "Selecciona un archivo (.xlsx, .csv o .xml)");
-      return;
-    }
-    if (!uploadSourceType.trim()) {
-      pushToast("err", "Indica un tipo de fuente (ej. CONTABLE, GENESYS_2001A)");
-      return;
-    }
-    setUploading(true);
-    try {
-      const res = await multiSourceAPI.ingestFromFile(reportCode, period, uploadSourceType, uploadSourceLabel, uploadFile);
-      pushToast("ok", `${res.data.inserted} registro(s) cargados desde '${uploadFile.name}'`);
-      setUploadFile(null);
-      refreshStatus();
-    } catch (e: any) {
-      pushToast("err", e?.response?.data?.detail || "Error cargando el archivo");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const handleIngestFromSql = async () => {
-    if (!sqlConnectionId) {
-      pushToast("err", "Selecciona una conexion");
-      return;
-    }
-    if (!sqlText.trim()) {
-      pushToast("err", "Escribe la consulta SQL");
-      return;
-    }
-    if (!sqlSourceType.trim()) {
-      pushToast("err", "Indica un tipo de fuente (ej. SQL_DIRECTA)");
-      return;
-    }
-    setSqlIngesting(true);
-    try {
-      const res = await multiSourceAPI.ingestFromSql(reportCode, period, {
-        source_type: sqlSourceType,
-        source_label: sqlSourceLabel || undefined,
-        connection_id: sqlConnectionId,
-        sql: sqlText,
-      });
-      pushToast("ok", `${res.data.inserted} registro(s) cargados desde la consulta SQL`);
-      refreshStatus();
-    } catch (e: any) {
-      pushToast("err", e?.response?.data?.detail || "Error ejecutando la consulta");
-    } finally {
-      setSqlIngesting(false);
     }
   };
 
@@ -515,147 +377,15 @@ export default function ConsolidationPage() {
             <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center">
               <Upload className="w-5 h-5 text-emerald-600" />
             </div>
-            <h3 className="text-lg font-semibold text-slate-900">Cargar fuente</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Fuentes de datos</h3>
           </div>
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Tipo de fuente">
-                <input className={inputCls} value={sourceType} onChange={(e) => setSourceType(e.target.value)} placeholder="rrhh_manual" />
-              </Field>
-              <Field label="Etiqueta (opcional)">
-                <input className={inputCls} value={sourceLabel} onChange={(e) => setSourceLabel(e.target.value)} placeholder="Excel RRHH" />
-              </Field>
-            </div>
-            <Field label={`Registros (JSON) - campos de ${reportCode || "..."}: ${structure ? structure.fields.map((f) => f.field_name).join(", ") : ""}`}>
-              <textarea
-                className={inputCls + " font-mono text-xs"}
-                rows={8}
-                value={recordsJson}
-                onChange={(e) => setRecordsJson(e.target.value)}
-              />
-            </Field>
-            <button
-              onClick={handleIngest}
-              disabled={ingesting}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 disabled:opacity-50"
-            >
-              {ingesting ? <Spinner /> : <Upload className="w-4 h-4" />} Cargar registros
-            </button>
-          </div>
-
-          <div className="mt-4 pt-4 border-t border-slate-100">
-            <p className="text-xs font-semibold text-slate-500 uppercase mb-2 flex items-center gap-1.5">
-              <FileUp className="w-3.5 h-3.5" /> O subir un archivo (Excel, CSV o XML)
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Tipo de fuente">
-                <input className={inputCls} value={uploadSourceType} onChange={(e) => setUploadSourceType(e.target.value)} placeholder="CONTABLE" />
-              </Field>
-              <Field label="Etiqueta (opcional)">
-                <input className={inputCls} value={uploadSourceLabel} onChange={(e) => setUploadSourceLabel(e.target.value)} placeholder="Reporte contable Excel" />
-              </Field>
-              <Field label="Archivo" className="col-span-2">
-                <input
-                  type="file"
-                  accept=".xlsx,.xls,.csv,.xml"
-                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="block w-full text-sm text-slate-500"
-                />
-              </Field>
-            </div>
-            <button
-              onClick={handleUploadFile}
-              disabled={uploading}
-              className="w-full mt-2 flex items-center justify-center gap-2 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50"
-            >
-              {uploading ? <Spinner /> : <FileUp className="w-4 h-4" />} Subir archivo
-            </button>
-          </div>
-
-          <div className="mt-4 pt-4 border-t border-slate-100">
-            <p className="text-xs font-semibold text-slate-500 uppercase mb-2 flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5" /> O ejecutar una consulta SQL
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Conexion" className="col-span-2">
-                <select className={inputCls} value={sqlConnectionId} onChange={(e) => setSqlConnectionId(e.target.value)}>
-                  <option value="">Seleccionar...</option>
-                  {connections.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name} ({c.connector_type})</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Tipo de fuente">
-                <input className={inputCls} value={sqlSourceType} onChange={(e) => setSqlSourceType(e.target.value)} placeholder="SQL_DIRECTA" />
-              </Field>
-              <Field label="Etiqueta (opcional)">
-                <input className={inputCls} value={sqlSourceLabel} onChange={(e) => setSqlSourceLabel(e.target.value)} placeholder="Empresas faltantes" />
-              </Field>
-              <Field label="Consulta SQL" className="col-span-2">
-                <textarea
-                  className={inputCls + " font-mono text-xs"}
-                  rows={4}
-                  value={sqlText}
-                  onChange={(e) => setSqlText(e.target.value)}
-                  placeholder="SELECT nit AS numero_identificacion, razon_social AS nombre FROM empresas WHERE ..."
-                />
-              </Field>
-            </div>
-            <button
-              onClick={handleIngestFromSql}
-              disabled={sqlIngesting}
-              className="w-full mt-2 flex items-center justify-center gap-2 px-4 py-2 bg-cyan-600 text-white rounded-lg text-sm font-medium hover:bg-cyan-700 disabled:opacity-50"
-            >
-              {sqlIngesting ? <Spinner /> : <Terminal className="w-4 h-4" />} Ejecutar y cargar
-            </button>
-          </div>
-
-          <div className="mt-4 pt-4 border-t border-slate-100">
-            <p className="text-xs font-semibold text-slate-500 uppercase mb-2 flex items-center gap-1.5">
-              <Database className="w-3.5 h-3.5" /> O traer desde un pipeline de ETL Visual
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Pipeline (con tabla generada)" className="col-span-2">
-                <select className={inputCls} value={etlPipelineTable} onChange={(e) => setEtlPipelineTable(e.target.value)}>
-                  <option value="">Seleccionar...</option>
-                  {pipelines.map((p) => (
-                    <option key={p.id} value={p.cache_table}>{p.name} ({p.cache_table})</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Tipo de fuente">
-                <input className={inputCls} value={etlSourceType} onChange={(e) => setEtlSourceType(e.target.value)} placeholder="core_bd" />
-              </Field>
-              <Field label="Etiqueta (opcional)">
-                <input className={inputCls} value={etlSourceLabel} onChange={(e) => setEtlSourceLabel(e.target.value)} placeholder="Core financiero" />
-              </Field>
-            </div>
-            <button
-              onClick={handleIngestFromEtl}
-              disabled={ingestingEtl}
-              className="w-full mt-2 flex items-center justify-center gap-2 px-4 py-2 bg-sky-600 text-white rounded-lg text-sm font-medium hover:bg-sky-700 disabled:opacity-50"
-            >
-              {ingestingEtl ? <Spinner /> : <Database className="w-4 h-4" />} Traer del pipeline
-            </button>
-          </div>
-
-          {sources && (
-            <div className="mt-5 pt-4 border-t border-slate-100">
-              <p className="text-xs font-semibold text-slate-500 uppercase mb-2">Fuentes cargadas ({sources.total_raw_records} registros)</p>
-              {sources.sources.length === 0 ? (
-                <p className="text-sm text-slate-400">Sin fuentes cargadas todavia para este periodo.</p>
-              ) : (
-                <div className="space-y-1">
-                  {sources.sources.map((s: any, i: number) => (
-                    <div key={i} className="flex items-center justify-between text-sm px-3 py-1.5 bg-slate-50 rounded-lg">
-                      <span className="font-medium text-slate-700">{s.source_label || s.source_type}</span>
-                      <span className="text-slate-400 text-xs">{s.source_type} · {s.records} reg.</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          <SourceLoader
+            reportCode={reportCode}
+            period={period}
+            sources={sources}
+            onIngested={refreshStatus}
+            pushToast={pushToast}
+          />
         </div>
 
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
