@@ -203,6 +203,21 @@ async def ingest_source_records(
     return {"ok": True, "inserted": len(records)}
 
 
+async def delete_source(session: AsyncSession, report_code: str, period: str, source_type: str) -> Dict[str, Any]:
+    """Borra todos los registros crudos de una fuente puntual (report_code+period+source_type)
+    de staging_raw_records. No toca staging_consolidated -- si ya se habia consolidado con esta
+    fuente incluida, hay que volver a correr /consolidate despues de borrar para que el
+    resultado deje de reflejarla."""
+    result = await session.execute(
+        text(
+            "DELETE FROM staging_raw_records WHERE report_code = :rc AND period = :period AND source_type = :st"
+        ),
+        {"rc": report_code, "period": period, "st": source_type},
+    )
+    await session.commit()
+    return {"ok": True, "deleted": result.rowcount}
+
+
 async def get_source_summary(session: AsyncSession, report_code: str, period: str) -> Dict[str, Any]:
     result = await session.execute(
         text(

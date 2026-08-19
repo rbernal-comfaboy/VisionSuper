@@ -46,6 +46,17 @@ async def get_sources(
     return await svc.get_source_summary(db, report_code, period)
 
 
+@router.delete("/sources/{report_code}/{period}/{source_type}")
+async def delete_source(
+    report_code: str,
+    period: str,
+    source_type: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.delete_source(db, report_code, period, source_type)
+
+
 @router.get("/completeness/{report_code}/{period}")
 async def get_completeness(
     report_code: str,

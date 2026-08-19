@@ -270,6 +270,8 @@ export const multiSourceAPI = {
     api.put(`/multi-source/column-mapping/${reportCode}/${sourceType}`, { mapping }),
   remapSource: (reportCode: string, period: string, sourceType: string, mapping: Record<string, string | null>) =>
     api.post(`/multi-source/sources/remap/${reportCode}/${period}/${sourceType}`, { mapping }),
+  deleteSource: (reportCode: string, period: string, sourceType: string) =>
+    api.delete(`/multi-source/sources/${reportCode}/${period}/${sourceType}`),
 };
 
 export const templateReportsAPI = {

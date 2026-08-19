@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save } from "lucide-react";
+import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2 } from "lucide-react";
 import { multiSourceAPI, dataAssistantAPI } from "@/lib/api";
-import { Field, inputCls, Spinner } from "@/components/connector-ui";
+import { Field, inputCls, Spinner, ConfirmDialog } from "@/components/connector-ui";
 
 type Mode = "file" | "sql" | "etl" | "json" | "remap" | null;
 
@@ -43,6 +43,8 @@ export default function SourceLoader({
   const [analyzing, setAnalyzing] = useState(false);
   const [savingMapping, setSavingMapping] = useState(false);
   const [remapTarget, setRemapTarget] = useState<{ source_type: string } | null>(null);
+  const [toDelete, setToDelete] = useState<{ source_type: string; records: number } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (mode === "sql" && connections.length === 0) {
@@ -150,6 +152,21 @@ export default function SourceLoader({
     }
   };
 
+  const handleDeleteSource = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      const res = await multiSourceAPI.deleteSource(reportCode, period, toDelete.source_type);
+      pushToast("ok", `Fuente '${toDelete.source_type}' eliminada (${res.data.deleted} registro(s))`);
+      setToDelete(null);
+      onIngested();
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error eliminando la fuente");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const openRemap = async (sourceTypeToFix: string) => {
     setMode("remap");
     setSourceType(sourceTypeToFix);
@@ -239,6 +256,13 @@ export default function SourceLoader({
                 className="text-slate-400 hover:text-indigo-600"
               >
                 <Wand2 className="w-3 h-3" />
+              </button>
+              <button
+                onClick={() => setToDelete({ source_type: s.source_type, records: s.records })}
+                title="Eliminar esta fuente"
+                className="text-slate-400 hover:text-red-600"
+              >
+                <Trash2 className="w-3 h-3" />
               </button>
             </span>
           ))}
@@ -386,6 +410,15 @@ export default function SourceLoader({
             </button>
           )}
         </div>
+      )}
+
+      {toDelete && (
+        <ConfirmDialog
+          title="Eliminar fuente"
+          message={`Se eliminaran los ${toDelete.records} registro(s) cargados de '${toDelete.source_type}'. Si ya consolidaste con esta fuente incluida, vuelve a consolidar despues para que el resultado deje de reflejarla.`}
+          onCancel={() => setToDelete(null)}
+          onConfirm={handleDeleteSource}
+        />
       )}
     </div>
   );
