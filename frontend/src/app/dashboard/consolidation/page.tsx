@@ -16,6 +16,7 @@ type FieldSpec = {
   field_label: string;
   is_required: boolean;
   data_type: string;
+  max_length?: number | null;
   domain_category: string | null;
   fk_field_of_report_code: string | null;
 };

@@ -309,7 +309,13 @@ export default function WizardStepPage() {
               reportCode={reportCode}
               period={period}
               sources={msSources}
-              fields={columnConfigs.map((c) => ({ field_name: c.field, field_label: c.header_name }))}
+              fields={columnConfigs.map((c) => ({
+                field_name: c.field,
+                field_label: c.header_name,
+                is_required: c.required,
+                data_type: c.data_type === "decimal" ? "NUMERICO" : c.data_type === "date" ? "FECHA" : "ALFANUMERICO",
+                max_length: c.validation?.params?.max_length ?? null,
+              }))}
               onIngested={refreshMsStatus}
               pushToast={(kind, text) => (kind === "ok" ? setSuccessMsg(text) : setError(text))}
             />

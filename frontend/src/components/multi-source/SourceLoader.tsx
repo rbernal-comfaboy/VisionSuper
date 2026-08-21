@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2, Layers, GitMerge, Search } from "lucide-react";
+import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2, Layers, GitMerge, Search, Table } from "lucide-react";
 import { multiSourceAPI, dataAssistantAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ConfirmDialog } from "@/components/connector-ui";
+import { DataGridWeb } from "@/components/DataGridWeb";
+import type { ColumnValidation } from "@/types/column-config";
 
-type Mode = "file" | "sql" | "etl" | "json" | "remap" | null;
+type Mode = "file" | "sql" | "etl" | "json" | "remap" | "grid" | null;
 
 function _applyMappingLocally(record: Record<string, any>, mapping: Record<string, string>): Record<string, any> {
   const out: Record<string, any> = {};
@@ -31,7 +33,7 @@ export default function SourceLoader({
   reportCode: string;
   period: string;
   sources: any;
-  fields?: { field_name: string; field_label: string }[];
+  fields?: { field_name: string; field_label: string; is_required?: boolean; max_length?: number | null; data_type?: string }[];
   onIngested: () => void;
   pushToast: (kind: "ok" | "err", text: string) => void;
 }) {
@@ -66,6 +68,26 @@ export default function SourceLoader({
   const [matchPreviewResult, setMatchPreviewResult] = useState<any>(null);
   const [previewing, setPreviewing] = useState(false);
 
+  const [gridRows, setGridRows] = useState<any[]>([]);
+  const [validationErrors, setValidationErrors] = useState<any[]>([]);
+  const gridRowIdRef = React.useRef(0);
+
+  const gridColumnConfigs: ColumnValidation[] = (fields || []).map((f) => ({
+    field: f.field_name,
+    header_name: f.field_label,
+    data_type: f.data_type === "NUMERICO" ? "decimal" : f.data_type === "FECHA" ? "date" : "string",
+    required: f.is_required,
+    default_value: "",
+    validation: f.max_length ? { type: "text_length", params: { max_length: f.max_length } } : undefined,
+  }));
+
+  const gridColumnDefs = gridColumnConfigs.map((c) => ({
+    headerName: c.header_name,
+    field: c.field,
+    editable: true,
+    width: 160,
+  }));
+
   useEffect(() => {
     if (mode === "sql" && connections.length === 0) {
       dataAssistantAPI.connections().then((res) => {
@@ -97,6 +119,39 @@ export default function SourceLoader({
     setSumFields([]);
     setMatchFields([]);
     setMatchPreviewResult(null);
+    setGridRows([]);
+    setValidationErrors([]);
+  };
+
+  const addGridRow = () => {
+    const row: Record<string, any> = { id: gridRowIdRef.current++ };
+    for (const c of gridColumnConfigs) row[c.field] = c.default_value ?? "";
+    setGridRows((rows) => [...rows, row]);
+  };
+
+  const handleSubmitGrid = async () => {
+    if (!sourceType.trim()) {
+      pushToast("err", "Indica un tipo de fuente (ej. CAPTURA_MANUAL)");
+      return;
+    }
+    if (gridRows.length === 0) {
+      pushToast("err", "Agrega al menos una fila");
+      return;
+    }
+    setBusy(true);
+    try {
+      const records = gridRows.map(({ id, ...rest }) => rest);
+      const res = await multiSourceAPI.ingestSource({
+        report_code: reportCode, period, source_type: sourceType, source_label: sourceLabel || null, records,
+      });
+      pushToast("ok", `${res.data.inserted} registro(s) cargados desde '${sourceType}'`);
+      reset();
+      onIngested();
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error cargando los registros");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const mappedTargetFields = Array.from(new Set(Object.values(columnMapping).filter(Boolean))) as string[];
@@ -304,6 +359,7 @@ export default function SourceLoader({
   };
 
   const MODES: { key: Mode; label: string; icon: any }[] = [
+    { key: "grid", label: "Captura manual (grid)", icon: Table },
     { key: "file", label: "Archivo (Excel/CSV/XML)", icon: FileUp },
     { key: "sql", label: "Consulta SQL", icon: Terminal },
     { key: "etl", label: "Pipeline ETL Visual", icon: Database },
@@ -424,6 +480,44 @@ export default function SourceLoader({
                 ))}
               </select>
             </Field>
+          )}
+
+          {mode === "grid" && (
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <p className="text-xs text-slate-500">
+                  Las columnas son exactamente los campos de la plantilla — no hace falta mapear. Puedes pegar datos
+                  desde Excel directamente sobre la grilla.
+                </p>
+                <div className="flex gap-2 shrink-0 ml-2">
+                  <button onClick={addGridRow} className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 whitespace-nowrap">+ Fila</button>
+                  <button
+                    onClick={() => setGridRows((rows) => rows.slice(0, -1))}
+                    className="px-3 py-1.5 border border-red-300 text-red-600 rounded-lg text-xs font-medium hover:bg-red-50 whitespace-nowrap"
+                  >
+                    - Eliminar
+                  </button>
+                </div>
+              </div>
+              <DataGridWeb
+                rowData={gridRows}
+                columnDefs={gridColumnDefs}
+                columnConfigs={gridColumnConfigs}
+                onValidationErrors={setValidationErrors}
+                onCellValueChanged={(e) => {
+                  setGridRows((rows) => {
+                    const idx = rows.findIndex((r) => r.id === e.data.id);
+                    if (idx === -1) return rows;
+                    const copy = [...rows];
+                    copy[idx] = { ...e.data };
+                    return copy;
+                  });
+                }}
+              />
+              <p className="text-xs text-slate-400 mt-1">
+                {gridRows.length} fila(s) {validationErrors.length > 0 && <span className="text-red-500">· {validationErrors.length} celda(s) con error</span>}
+              </p>
+            </div>
           )}
 
           {canAnalyze && detectedColumns === null && (
@@ -570,7 +664,17 @@ export default function SourceLoader({
             </div>
           )}
 
-          {mode !== "remap" && (
+          {mode === "grid" && (
+            <button
+              onClick={handleSubmitGrid}
+              disabled={busy}
+              className="w-full mt-2 flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {busy ? <Spinner /> : <Plus className="w-4 h-4" />} Cargar {gridRows.length} registro(s)
+            </button>
+          )}
+
+          {mode !== "remap" && mode !== "grid" && (
             <button
               onClick={handleSubmit}
               disabled={busy}
