@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useImperativeHandle, useRef, forwardRef } from "react";
+import React, { useEffect, useImperativeHandle, useRef, forwardRef, useState, useCallback } from "react";
 import jspreadsheet from "jspreadsheet-ce";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import "jsuites/dist/jsuites.css";
@@ -32,8 +32,16 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
     const containerRef = useRef<HTMLDivElement>(null);
     const instanceRef = useRef<any>(null);
     const fieldOrderRef = useRef<string[]>([]);
+    const isNumericColRef = useRef<boolean[]>([]);
     const paintedCellsRef = useRef<Set<string>>(new Set());
     const columnsKey = columnConfigs.map((c) => c.field).join(",");
+
+    // Barra de formulas: muestra/edita el valor crudo (sin formato de mascara) de la celda
+    // seleccionada -- ej. una celda con "8.002.000,00" en pantalla se ve aqui como "8002000".
+    const [selectedCellName, setSelectedCellName] = useState<string>("");
+    const [formulaValue, setFormulaValue] = useState<string>("");
+    const selectedCoordsRef = useRef<[number, number] | null>(null);
+    const formulaInputRef = useRef<HTMLInputElement>(null);
 
     useImperativeHandle(ref, () => ({
       getRecords: () => {
@@ -58,12 +66,25 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       const fieldOrder = columnConfigs.map((c) => c.field);
       fieldOrderRef.current = fieldOrder;
 
-      const columns = columnConfigs.map((c) => ({
-        type: "text" as const,
-        title: c.header_name + (c.required ? " *" : ""),
-        name: c.field,
-        width: 170,
-      }));
+      const columns = columnConfigs.map((c) => {
+        const isNumeric = c.data_type === "integer" || c.data_type === "decimal";
+        const decimals = c.data_type === "decimal" ? (c.validation?.params?.decimals ?? 2) : 0;
+        return {
+          // Con type:"numeric" + mask, jspreadsheet interpreta "." como separador de miles y
+          // "," como decimal al escribir o pegar (ej. "8.002.000,00"), guarda el numero real
+          // internamente, y solo lo formatea con la mascara para mostrarlo en la celda -- sin
+          // esto, cualquier valor con puntos/comas se guardaba como texto y fallaba la
+          // validacion numerica.
+          type: isNumeric ? ("numeric" as const) : ("text" as const),
+          ...(isNumeric
+            ? { mask: decimals > 0 ? `#.##0,${"0".repeat(decimals)}` : "#.##0", decimal: "," }
+            : {}),
+          title: c.header_name + (c.required ? " *" : ""),
+          name: c.field,
+          width: 170,
+        };
+      });
+      isNumericColRef.current = columns.map((c) => c.type === "numeric");
 
       const data = (initialRows || []).map((row) => fieldOrder.map((f) => row[f] ?? ""));
 
@@ -87,9 +108,26 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
             freezeColumns: 1,
             tableOverflow: true,
             tableHeight: height,
-            onafterchanges: () => onChange?.(),
+            onafterchanges: (instance: any, cellRecords: any[]) => {
+              onChange?.();
+              // Si la celda que acaban de editar (tipeo o pegado) es la que esta activa en la
+              // barra de formulas, refresca su valor crudo para que quede sincronizada.
+              const coords = selectedCoordsRef.current;
+              if (!coords) return;
+              const [sx, sy] = coords;
+              const touched = (cellRecords || []).some((r: any) => Number(r.x) === sx && Number(r.y) === sy);
+              if (touched) {
+                setFormulaValue(String(instanceRef.current?.getValueFromCoords(sx, sy) ?? ""));
+              }
+            },
             oninsertrow: () => onChange?.(),
             ondeleterow: () => onChange?.(),
+            onselection: (instance: any, x1: number, y1: number) => {
+              const helpers = (jspreadsheet as any).helpers;
+              selectedCoordsRef.current = [x1, y1];
+              setSelectedCellName(helpers.getCellNameFromCoords(x1, y1));
+              setFormulaValue(String(instance.getValueFromCoords(x1, y1) ?? ""));
+            },
           } as any,
         ],
       });
@@ -110,6 +148,74 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       // los datos y errores se actualizan por metodos imperativos para no perder la edicion en curso.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [columnsKey, height]);
+
+    useEffect(() => {
+      // jspreadsheet no re-usa su propio parser de mascara numerica al pegar (solo lo aplica
+      // al escribir celda por celda), asi que un pegado de Excel con formato colombiano
+      // ("8.002.000,00") quedaba guardado tal cual como texto y fallaba la validacion numerica
+      // -- probado con onbeforepaste/onpaste/onafterchanges, ninguno permite corregir el valor
+      // ya insertado de forma confiable. Se intercepta el evento "paste" nativo del navegador
+      // en fase de captura sobre window (por lo tanto, antes que cualquier listener interno de
+      // jspreadsheet lo procese), se normalizan las columnas numericas del bloque pegado, y se
+      // vuelve a disparar un evento "paste" ya limpio para que jspreadsheet lo procese normal.
+      const handleWindowPaste = (e: ClipboardEvent) => {
+        if ((e as any).__vsNormalized) return;
+        const container = containerRef.current;
+        const inst = instanceRef.current;
+        if (!container || !inst || !(e.target instanceof Node) || !container.contains(e.target)) return;
+
+        const isNumericCol = isNumericColRef.current;
+        if (!isNumericCol.some(Boolean)) return;
+
+        const text = e.clipboardData?.getData("text/plain");
+        if (!text) return;
+
+        const sel = inst.selectedCell;
+        if (!sel) return;
+        const startCol = Number(sel[0]);
+        if (Number.isNaN(startCol)) return;
+
+        const rows = text.replace(/\r/g, "").split("\n");
+        while (rows.length && rows[rows.length - 1] === "") rows.pop();
+        const grid = rows.map((r) => r.split("\t"));
+
+        let changed = false;
+        const normalizeCell = (val: string): string => {
+          const raw = val.trim();
+          if (raw === "") return val;
+          if (raw === "-" || raw === "–") {
+            changed = true;
+            return "0";
+          }
+          const cleaned = raw.replace(/\./g, "").replace(",", ".");
+          const num = Number(cleaned);
+          if (!Number.isNaN(num) && cleaned !== raw) {
+            changed = true;
+            return String(num);
+          }
+          return val;
+        };
+        const normalized = grid.map((row) =>
+          row.map((val, cOffset) => {
+            const col = startCol + cOffset;
+            return isNumericCol[col] ? normalizeCell(val) : val;
+          })
+        );
+        if (!changed) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        const newText = normalized.map((row) => row.join("\t")).join("\n");
+        const dt = new DataTransfer();
+        dt.setData("text/plain", newText);
+        const newEvent = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt });
+        (newEvent as any).__vsNormalized = true;
+        (e.target as Element).dispatchEvent(newEvent);
+      };
+      window.addEventListener("paste", handleWindowPaste, true);
+      return () => window.removeEventListener("paste", handleWindowPaste, true);
+    }, []);
 
     useEffect(() => {
       const inst = instanceRef.current;
@@ -141,11 +247,45 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       }
     }, [externalErrors]);
 
-    // jspreadsheet dimensiona su tabla interna (.jss_content) al ancho real de las columnas
-    // (aqui, mas de 2700px con todas las columnas de la plantilla) y no la limita al ancho
-    // disponible del contenedor padre -- sin este overflow-x propio, la tabla se desborda
-    // silenciosamente fuera de la tarjeta en vez de generar una barra de desplazamiento.
-    return <div ref={containerRef} className="w-full overflow-x-auto" />;
+    const commitFormulaValue = useCallback(() => {
+      const inst = instanceRef.current;
+      const coords = selectedCoordsRef.current;
+      if (!inst || !coords) return;
+      const [x, y] = coords;
+      inst.setValueFromCoords(x, y, formulaValue, true);
+      onChange?.();
+    }, [formulaValue, onChange]);
+
+    return (
+      <div className="w-full">
+        <div className="flex items-center gap-2 mb-1 border border-slate-300 rounded-md bg-white px-2 py-1">
+          <span className="text-xs font-mono text-slate-500 min-w-[2.5rem] text-center border-r border-slate-200 pr-2">
+            {selectedCellName || "-"}
+          </span>
+          <span className="text-slate-400 text-xs select-none">fx</span>
+          <input
+            ref={formulaInputRef}
+            type="text"
+            value={formulaValue}
+            onChange={(e) => setFormulaValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                commitFormulaValue();
+                (e.target as HTMLInputElement).blur();
+              }
+            }}
+            onBlur={commitFormulaValue}
+            placeholder="Selecciona una celda..."
+            className="flex-1 text-sm px-1 py-0.5 outline-none"
+          />
+        </div>
+        {/* jspreadsheet dimensiona su tabla interna (.jss_content) al ancho real de las columnas
+            (aqui, mas de 2700px con todas las columnas de la plantilla) y no la limita al ancho
+            disponible del contenedor padre -- sin este overflow-x propio, la tabla se desborda
+            silenciosamente fuera de la tarjeta en vez de generar una barra de desplazamiento. */}
+        <div ref={containerRef} className="w-full overflow-x-auto" />
+      </div>
+    );
   }
 );
 
