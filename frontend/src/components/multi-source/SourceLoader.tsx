@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2, Layers, GitMerge, Search, Table, ShieldCheck, AlertTriangle, Maximize2, Minimize2 } from "lucide-react";
 import { multiSourceAPI, dataAssistantAPI, regulatorySpecAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ConfirmDialog } from "@/components/connector-ui";
-import { DataGridWeb } from "@/components/DataGridWeb";
+import SpreadsheetGrid, { type SpreadsheetGridHandle } from "@/components/SpreadsheetGrid";
 import type { ColumnValidation } from "@/types/column-config";
 
 type Mode = "file" | "sql" | "etl" | "json" | "remap" | "grid" | null;
@@ -68,9 +68,8 @@ export default function SourceLoader({
   const [matchPreviewResult, setMatchPreviewResult] = useState<any>(null);
   const [previewing, setPreviewing] = useState(false);
 
-  const [gridRows, setGridRows] = useState<any[]>([]);
-  const [validationErrors, setValidationErrors] = useState<any[]>([]);
-  const gridRowIdRef = React.useRef(0);
+  const [gridRecordCount, setGridRecordCount] = useState(0);
+  const spreadsheetRef = React.useRef<SpreadsheetGridHandle>(null);
 
   const [validating, setValidating] = useState(false);
   const [gridValidation, setGridValidation] = useState<any>(null);
@@ -84,13 +83,6 @@ export default function SourceLoader({
     required: f.is_required,
     default_value: "",
     validation: f.max_length ? { type: "text_length", params: { max_length: f.max_length } } : undefined,
-  }));
-
-  const gridColumnDefs = gridColumnConfigs.map((c) => ({
-    headerName: c.header_name,
-    field: c.field,
-    editable: true,
-    width: 160,
   }));
 
   useEffect(() => {
@@ -124,62 +116,34 @@ export default function SourceLoader({
     setSumFields([]);
     setMatchFields([]);
     setMatchPreviewResult(null);
-    setGridRows([]);
-    setValidationErrors([]);
+    setGridRecordCount(0);
     setGridValidation(null);
     setExternalErrors({});
     setGridFullScreen(false);
   };
 
-  const addGridRow = () => {
-    const row: Record<string, any> = { id: gridRowIdRef.current++ };
-    for (const c of gridColumnConfigs) row[c.field] = c.default_value ?? "";
-    setGridRows((rows) => [...rows, row]);
-  };
-
-  const handlePasteIntoGrid = (startRowIndex: number, startField: string, pastedGrid: string[][]) => {
-    const fieldOrder = gridColumnConfigs.map((c) => c.field);
-    const startColIdx = fieldOrder.indexOf(startField);
-    if (startColIdx === -1) return;
-
-    setGridRows((rows) => {
-      const next = [...rows];
-      pastedGrid.forEach((pastedRow, i) => {
-        const rowIdx = startRowIndex + i;
-        while (next.length <= rowIdx) {
-          const blank: Record<string, any> = { id: gridRowIdRef.current++ };
-          for (const c of gridColumnConfigs) blank[c.field] = c.default_value ?? "";
-          next.push(blank);
-        }
-        const updated = { ...next[rowIdx] };
-        pastedRow.forEach((value, j) => {
-          const field = fieldOrder[startColIdx + j];
-          if (field) updated[field] = value;
-        });
-        next[rowIdx] = updated;
-      });
-      return next;
-    });
+  const handleGridChange = () => {
+    setGridRecordCount(spreadsheetRef.current?.getRecords().length || 0);
+    // Una edicion posterior a validar invalida las celdas ya pintadas -- se limpian para no
+    // dejar rojo desactualizado hasta la proxima corrida de Validar.
+    if (Object.keys(externalErrors).length > 0) setExternalErrors({});
   };
 
   const handleValidateGrid = async () => {
-    if (gridRows.length === 0) {
+    const records = spreadsheetRef.current?.getRecords() || [];
+    setGridRecordCount(records.length);
+    if (records.length === 0) {
       pushToast("err", "Agrega al menos una fila para validar");
       return;
     }
     setValidating(true);
     try {
-      const records = gridRows.map(({ id, ...rest }) => rest);
       const res = await regulatorySpecAPI.validate(reportCode, records);
       const errorsByField: Record<string, number> = {};
       const cellErrs: Record<string, string> = {};
       for (const err of res.data.errors || []) {
         errorsByField[err.field_name] = (errorsByField[err.field_name] || 0) + 1;
-        // El node.id de ag-grid no es la posicion del arreglo (es un contador interno propio
-        // de la grilla) -- por eso se usa el id real de nuestra fila, que es el mismo que
-        // pasamos via getRowId en DataGridWeb, para que la celda correcta quede en rojo.
-        const rowId = gridRows[err.row_index]?.id;
-        if (rowId !== undefined) cellErrs[`${rowId}-${err.field_name}`] = err.message;
+        cellErrs[`${err.row_index}-${err.field_name}`] = err.message;
       }
       const rowsWithError = new Set((res.data.errors || []).map((e: any) => e.row_index)).size;
       setGridValidation({
@@ -211,13 +175,13 @@ export default function SourceLoader({
       pushToast("err", "Indica un tipo de fuente (ej. CAPTURA_MANUAL)");
       return;
     }
-    if (gridRows.length === 0) {
+    const records = spreadsheetRef.current?.getRecords() || [];
+    if (records.length === 0) {
       pushToast("err", "Agrega al menos una fila");
       return;
     }
     setBusy(true);
     try {
-      const records = gridRows.map(({ id, ...rest }) => rest);
       const res = await multiSourceAPI.ingestSource({
         report_code: reportCode, period, source_type: sourceType, source_label: sourceLabel || null, records,
       });
@@ -449,18 +413,11 @@ export default function SourceLoader({
     <div className={fullscreen ? "flex flex-col h-full" : ""}>
       <div className="flex justify-between items-center mb-2">
         <p className="text-xs text-slate-500">
-          Las columnas son exactamente los campos de la plantilla — no hace falta mapear. Puedes pegar datos
-          desde Excel directamente sobre la grilla (se crean filas nuevas si hacen falta), ordenar y filtrar
-          cualquier columna, y buscar en toda la hoja.
+          Las columnas son exactamente los campos de la plantilla — no hace falta mapear. Hoja de calculo completa:
+          pegar/copiar desde Excel (crea filas si hacen falta), ordenar, filtrar, buscar en toda la hoja, insertar/
+          eliminar filas por clic derecho, deshacer/rehacer.
         </p>
         <div className="flex gap-2 shrink-0 ml-2">
-          <button onClick={addGridRow} className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 whitespace-nowrap">+ Fila</button>
-          <button
-            onClick={() => setGridRows((rows) => rows.slice(0, -1))}
-            className="px-3 py-1.5 border border-red-300 text-red-600 rounded-lg text-xs font-medium hover:bg-red-50 whitespace-nowrap"
-          >
-            - Eliminar
-          </button>
           <button
             onClick={handleValidateGrid}
             disabled={validating}
@@ -478,28 +435,15 @@ export default function SourceLoader({
         </div>
       </div>
       <div className={fullscreen ? "flex-1 min-h-0" : ""}>
-        <DataGridWeb
-          rowData={gridRows}
-          columnDefs={gridColumnDefs}
+        <SpreadsheetGrid
+          ref={spreadsheetRef}
           columnConfigs={gridColumnConfigs}
-          onValidationErrors={setValidationErrors}
           externalErrors={externalErrors}
-          onPasteRows={handlePasteIntoGrid}
-          height={fullscreen ? "100%" : "600px"}
-          onCellValueChanged={(e) => {
-            setGridRows((rows) => {
-              const idx = rows.findIndex((r) => r.id === e.data.id);
-              if (idx === -1) return rows;
-              const copy = [...rows];
-              copy[idx] = { ...e.data };
-              return copy;
-            });
-          }}
+          height={fullscreen ? "calc(100vh - 260px)" : "500px"}
+          onChange={handleGridChange}
         />
       </div>
-      <p className="text-xs text-slate-400 mt-1">
-        {gridRows.length} fila(s) {validationErrors.length > 0 && <span className="text-red-500">· {validationErrors.length} celda(s) con error de edicion</span>}
-      </p>
+      <p className="text-xs text-slate-400 mt-1">{gridRecordCount} fila(s) con datos</p>
 
       {gridValidation && (
         <div className="mt-3 border-t border-slate-200 pt-3">
@@ -528,7 +472,7 @@ export default function SourceLoader({
           disabled={busy}
           className="w-full mt-3 flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
         >
-          {busy ? <Spinner /> : <Plus className="w-4 h-4" />} Cargar {gridRows.length} registro(s)
+          {busy ? <Spinner /> : <Plus className="w-4 h-4" />} Cargar {gridRecordCount} registro(s)
         </button>
       )}
     </div>
@@ -842,7 +786,7 @@ export default function SourceLoader({
               disabled={busy}
               className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
             >
-              {busy ? <Spinner /> : <Plus className="w-4 h-4" />} Cargar {gridRows.length} registro(s)
+              {busy ? <Spinner /> : <Plus className="w-4 h-4" />} Cargar {gridRecordCount} registro(s)
             </button>
           </div>
         </div>
