@@ -141,7 +141,11 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       }
     }, [externalErrors]);
 
-    return <div ref={containerRef} className="w-full" />;
+    // jspreadsheet dimensiona su tabla interna (.jss_content) al ancho real de las columnas
+    // (aqui, mas de 2700px con todas las columnas de la plantilla) y no la limita al ancho
+    // disponible del contenedor padre -- sin este overflow-x propio, la tabla se desborda
+    // silenciosamente fuera de la tarjeta en vez de generar una barra de desplazamiento.
+    return <div ref={containerRef} className="w-full overflow-x-auto" />;
   }
 );
 
