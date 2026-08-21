@@ -1,10 +1,17 @@
 "use client";
 
-import React, { useMemo, useCallback, useState } from "react";
+import React, { useMemo, useCallback, useState, useRef, useEffect } from "react";
 import { AgGridReact } from "ag-grid-react";
+import { ModuleRegistry, AllCommunityModule } from "ag-grid-community";
 import type { ColDef, CellValueChangedEvent } from "ag-grid-community";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
+
+// AG Grid v33+ usa una arquitectura modular: si no se registran los modulos, funciones como
+// cellStyle, tooltipValueGetter, cell editors personalizados, seleccion de filas, filtros y
+// api.refreshCells quedan silenciosamente deshabilitadas (sin error visible en la UI, solo un
+// aviso en consola). Se registra una sola vez, a nivel de modulo, para toda la app.
+ModuleRegistry.registerModules([AllCommunityModule]);
 
 import { DropdownCellEditor } from "./grid/editors/DropdownCellEditor";
 import { TextMaskCellEditor } from "./grid/editors/TextMaskCellEditor";
@@ -25,6 +32,16 @@ interface DataGridProps {
   isReadOnly?: boolean;
   columnConfigs?: ColumnValidation[];
   onValidationErrors?: (errors: ValidationError[]) => void;
+  /** Errores calculados fuera de la grilla (ej. respuesta de /regulatory-spec/validate), llave
+   * "<rowIndex>-<field>" -> mensaje. Se combinan con los errores de edicion en vivo para pintar
+   * las celdas en rojo y mostrar el tooltip, sin duplicar la logica de estilo/tooltip. */
+  externalErrors?: Record<string, string>;
+  /** Se dispara al pegar un bloque de celdas (Ctrl+V) copiado de Excel/Sheets sobre la grilla.
+   * DataGridWeb solo detecta y parsea el pegado -- quien tiene el estado real de las filas
+   * (el padre) decide como aplicarlo, incluyendo crear filas nuevas si hacen falta. */
+  onPasteRows?: (startRowIndex: number, startField: string, pastedGrid: string[][]) => void;
+  /** Alto de la grilla (ej. "600px" o "calc(100vh - 220px)" en modo pantalla completa). */
+  height?: string;
 }
 
 export const DataGridWeb: React.FC<DataGridProps> = ({
@@ -34,8 +51,21 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
   isReadOnly = false,
   columnConfigs = [],
   onValidationErrors,
+  externalErrors = {},
+  onPasteRows,
+  height = "600px",
 }) => {
   const [cellErrors, setCellErrors] = useState<Record<string, string>>({});
+  const [quickFilter, setQuickFilter] = useState("");
+  const gridApiRef = useRef<any>(null);
+  const mergedErrors = useMemo(() => ({ ...externalErrors, ...cellErrors }), [externalErrors, cellErrors]);
+
+  // ag-grid no vuelve a evaluar cellStyle/tooltip solo porque cambio la funcion (mergedErrors
+  // cambia por referencia en cada render) -- hay que forzar el refresco de las celdas ya
+  // pintadas para que la validacion externa (ej. /regulatory-spec/validate) se refleje en rojo.
+  useEffect(() => {
+    gridApiRef.current?.refreshCells({ force: true });
+  }, [mergedErrors]);
 
   const getConfigForField = useCallback(
     (field: string): ColumnValidation | undefined => {
@@ -114,7 +144,7 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
       const rowId = params.node?.id;
       const errorKey = `${rowId}-${field}`;
 
-      if (cellErrors[errorKey]) {
+      if (mergedErrors[errorKey]) {
         return {
           backgroundColor: "#fee2e2",
           border: "1px solid #ef4444",
@@ -132,7 +162,7 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
 
       return null;
     },
-    [cellErrors]
+    [mergedErrors]
   );
 
   const getTooltip = useCallback(
@@ -140,9 +170,9 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
       const field = params.colDef?.field;
       const rowId = params.node?.id;
       const errorKey = `${rowId}-${field}`;
-      return cellErrors[errorKey] || "";
+      return mergedErrors[errorKey] || "";
     },
-    [cellErrors]
+    [mergedErrors]
   );
 
   const handleCellValueChanged = useCallback(
@@ -155,7 +185,10 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
       let newValue = event.newValue;
 
       const oldErrors = { ...cellErrors };
-      delete oldErrors[errorKey];
+      // String vacio (no "delete") para que siempre gane sobre un externalError desactualizado
+      // de esa misma celda -- si el usuario corrige el valor, la celda deja de verse en rojo de
+      // inmediato en vez de esperar a la proxima corrida de /regulatory-spec/validate.
+      oldErrors[errorKey] = "";
 
       if (newValue === null || newValue === undefined || String(newValue).trim() === "") {
         if (config?.required && config.default_value !== null && config.default_value !== undefined) {
@@ -180,7 +213,7 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
       setCellErrors(oldErrors);
 
       if (onValidationErrors) {
-        const allErrors: ValidationError[] = Object.entries(oldErrors).map(
+        const allErrors: ValidationError[] = Object.entries(oldErrors).filter(([, message]) => !!message).map(
           ([key, message]) => {
             const [rId, f] = key.split("-");
             return {
@@ -214,22 +247,58 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
     });
   }, [columnDefs, getConfigForField, getCellEditor, getCellEditorParams, getCellStyle, getTooltip]);
 
-  return (
-    <div className="w-full">
-      {Object.keys(cellErrors).length > 0 && (
-        <div className="mb-3 flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-4 py-2">
-          <span className="text-sm font-medium text-red-800">
-            {Object.keys(cellErrors).length} celda(s) con error de validacion
-          </span>
-        </div>
-      )}
+  const errorCellCount = Object.values(mergedErrors).filter(Boolean).length;
 
-      <div className="ag-theme-alpine w-full h-[600px] rounded-lg shadow-sm border border-slate-200">
+  const onGridReady = useCallback((params: any) => {
+    gridApiRef.current = params.api;
+  }, []);
+
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent) => {
+      if (!onPasteRows || !gridApiRef.current) return;
+      const focused = gridApiRef.current.getFocusedCell();
+      if (!focused) return;
+      const text = e.clipboardData.getData("text/plain");
+      if (!text) return;
+      e.preventDefault();
+      const rows = text.replace(/\r/g, "").split("\n");
+      while (rows.length && rows[rows.length - 1] === "") rows.pop();
+      const pastedGrid = rows.map((r) => r.split("\t"));
+      if (pastedGrid.length === 0) return;
+      const startField = focused.column.getColId();
+      onPasteRows(focused.rowIndex, startField, pastedGrid);
+    },
+    [onPasteRows]
+  );
+
+  return (
+    <div className="w-full h-full flex flex-col">
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <input
+          type="text"
+          value={quickFilter}
+          onChange={(e) => setQuickFilter(e.target.value)}
+          placeholder="Buscar en toda la hoja..."
+          className="w-64 px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-200"
+        />
+        {errorCellCount > 0 && (
+          <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">
+            <span className="text-xs font-medium text-red-800">
+              {errorCellCount} celda(s) con error de validacion
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="ag-theme-alpine w-full flex-1 rounded-lg shadow-sm border border-slate-200" style={{ height }} onPaste={handlePaste}>
         <AgGridReact
           rowData={rowData}
           columnDefs={processedColumnDefs}
           defaultColDef={defaultColDef}
           onCellValueChanged={handleCellValueChanged}
+          onGridReady={onGridReady}
+          getRowId={(params: any) => String(params.data.id)}
+          quickFilterText={quickFilter}
           animateRows={true}
           rowSelection="multiple"
           suppressCopyRowsToClipboard={false}
