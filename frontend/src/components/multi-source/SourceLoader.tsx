@@ -1,11 +1,24 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2 } from "lucide-react";
+import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2, Layers, GitMerge, Search } from "lucide-react";
 import { multiSourceAPI, dataAssistantAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ConfirmDialog } from "@/components/connector-ui";
 
 type Mode = "file" | "sql" | "etl" | "json" | "remap" | null;
+
+function _applyMappingLocally(record: Record<string, any>, mapping: Record<string, string>): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (key in mapping) {
+      const target = mapping[key];
+      if (target) out[target] = value;
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
 
 export default function SourceLoader({
   reportCode,
@@ -46,6 +59,13 @@ export default function SourceLoader({
   const [toDelete, setToDelete] = useState<{ source_type: string; records: number } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [loadMode, setLoadMode] = useState<"append" | "aggregate" | "match">("append");
+  const [groupByFields, setGroupByFields] = useState<string[]>([]);
+  const [sumFields, setSumFields] = useState<string[]>([]);
+  const [matchFields, setMatchFields] = useState<string[]>([]);
+  const [matchPreviewResult, setMatchPreviewResult] = useState<any>(null);
+  const [previewing, setPreviewing] = useState(false);
+
   useEffect(() => {
     if (mode === "sql" && connections.length === 0) {
       dataAssistantAPI.connections().then((res) => {
@@ -72,6 +92,39 @@ export default function SourceLoader({
     setDetectedColumns(null);
     setColumnMapping({});
     setRemapTarget(null);
+    setLoadMode("append");
+    setGroupByFields([]);
+    setSumFields([]);
+    setMatchFields([]);
+    setMatchPreviewResult(null);
+  };
+
+  const mappedTargetFields = Array.from(new Set(Object.values(columnMapping).filter(Boolean))) as string[];
+
+  const toggleFieldIn = (list: string[], setList: (v: string[]) => void, field: string) => {
+    setList(list.includes(field) ? list.filter((f) => f !== field) : [...list, field]);
+  };
+
+  const handleMatchPreview = async () => {
+    if (matchFields.length === 0) {
+      pushToast("err", "Selecciona al menos una columna clave");
+      return;
+    }
+    if (mode !== "json") {
+      pushToast("err", "La vista previa de coincidencias solo esta disponible para JSON manual por ahora");
+      return;
+    }
+    setPreviewing(true);
+    try {
+      let records: any[] = JSON.parse(jsonText);
+      records = records.map((r) => _applyMappingLocally(r, columnMapping));
+      const res = await multiSourceAPI.matchPreview(reportCode, period, matchFields, records, sourceType);
+      setMatchPreviewResult(res.data);
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error generando la vista previa");
+    } finally {
+      setPreviewing(false);
+    }
   };
 
   const loadSavedMapping = async (columns: string[]) => {
@@ -195,6 +248,17 @@ export default function SourceLoader({
       pushToast("err", "Indica un tipo de fuente (ej. CONTABLE, GENESYS_2001A)");
       return;
     }
+    if (loadMode === "aggregate" && (groupByFields.length === 0 || sumFields.length === 0)) {
+      pushToast("err", "Selecciona las columnas para agrupar y las columnas a sumar");
+      return;
+    }
+    if (loadMode === "match" && matchFields.length === 0) {
+      pushToast("err", "Selecciona al menos una columna clave para buscar coincidencias");
+      return;
+    }
+    const aggGroupBy = loadMode === "aggregate" ? groupByFields : undefined;
+    const aggSumFields = loadMode === "aggregate" ? sumFields : undefined;
+
     setBusy(true);
     try {
       let inserted = 0;
@@ -208,15 +272,21 @@ export default function SourceLoader({
           setBusy(false);
           return;
         }
-        const res = await multiSourceAPI.ingestSource({ report_code: reportCode, period, source_type: sourceType, source_label: sourceLabel || null, records });
+        const res = await multiSourceAPI.ingestSource({
+          report_code: reportCode, period, source_type: sourceType, source_label: sourceLabel || null, records,
+          group_by: aggGroupBy, sum_fields: aggSumFields,
+        });
         inserted = res.data.inserted;
       } else if (mode === "file") {
         if (!file) { pushToast("err", "Selecciona un archivo"); setBusy(false); return; }
-        const res = await multiSourceAPI.ingestFromFile(reportCode, period, sourceType, sourceLabel, file);
+        const res = await multiSourceAPI.ingestFromFile(reportCode, period, sourceType, sourceLabel, file, aggGroupBy, aggSumFields);
         inserted = res.data.inserted;
       } else if (mode === "sql") {
         if (!sqlConnectionId || !sqlText.trim()) { pushToast("err", "Selecciona la conexion y escribe la consulta"); setBusy(false); return; }
-        const res = await multiSourceAPI.ingestFromSql(reportCode, period, { source_type: sourceType, source_label: sourceLabel || undefined, connection_id: sqlConnectionId, sql: sqlText });
+        const res = await multiSourceAPI.ingestFromSql(reportCode, period, {
+          source_type: sourceType, source_label: sourceLabel || undefined, connection_id: sqlConnectionId, sql: sqlText,
+          group_by: aggGroupBy, sum_fields: aggSumFields,
+        });
         inserted = res.data.inserted;
       } else if (mode === "etl") {
         if (!pipelineTable) { pushToast("err", "Selecciona un pipeline"); setBusy(false); return; }
@@ -397,6 +467,106 @@ export default function SourceLoader({
                 {savingMapping ? <Spinner /> : <Save className="w-4 h-4" />}
                 {mode === "remap" ? "Aplicar correccion a lo ya cargado" : "Guardar mapeo"}
               </button>
+            </div>
+          )}
+
+          {mode !== "remap" && mappedTargetFields.length > 0 && (
+            <div className="mt-3 border-t border-slate-200 pt-3">
+              <p className="text-xs font-semibold text-slate-600 mb-2">Modo de carga — como se aplica esta fuente a la plantilla</p>
+              <div className="flex flex-wrap gap-2 mb-3">
+                <button
+                  onClick={() => setLoadMode("append")}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${loadMode === "append" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-600 border-slate-300"}`}
+                >
+                  <Plus className="w-3.5 h-3.5" /> Agregar registros
+                </button>
+                <button
+                  onClick={() => setLoadMode("aggregate")}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${loadMode === "aggregate" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-600 border-slate-300"}`}
+                >
+                  <Layers className="w-3.5 h-3.5" /> Agrupar y sumar
+                </button>
+                <button
+                  onClick={() => setLoadMode("match")}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${loadMode === "match" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-600 border-slate-300"}`}
+                >
+                  <GitMerge className="w-3.5 h-3.5" /> Buscar coincidencia
+                </button>
+              </div>
+
+              {loadMode === "append" && (
+                <p className="text-xs text-slate-400 mb-2">Cada fila entra tal cual, ya con el mapeo aplicado.</p>
+              )}
+
+              {loadMode === "aggregate" && (
+                <div className="space-y-2 mb-2">
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">Agrupar por:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {mappedTargetFields.map((tf) => (
+                        <button
+                          key={tf}
+                          onClick={() => toggleFieldIn(groupByFields, setGroupByFields, tf)}
+                          className={`px-2 py-1 rounded-full text-[11px] border ${groupByFields.includes(tf) ? "bg-violet-600 text-white border-violet-600" : "bg-white text-slate-500 border-slate-300"}`}
+                        >
+                          {(fields || []).find((f) => f.field_name === tf)?.field_label || tf}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">Sumar:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {mappedTargetFields.map((tf) => (
+                        <button
+                          key={tf}
+                          onClick={() => toggleFieldIn(sumFields, setSumFields, tf)}
+                          className={`px-2 py-1 rounded-full text-[11px] border ${sumFields.includes(tf) ? "bg-violet-600 text-white border-violet-600" : "bg-white text-slate-500 border-slate-300"}`}
+                        >
+                          {(fields || []).find((f) => f.field_name === tf)?.field_label || tf}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-400">Varias filas con el mismo valor en las columnas de agrupar se colapsan en una sola, sumando las columnas elegidas.</p>
+                </div>
+              )}
+
+              {loadMode === "match" && (
+                <div className="space-y-2 mb-2">
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">Columnas clave (para ubicar el registro existente):</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {mappedTargetFields.map((tf) => (
+                        <button
+                          key={tf}
+                          onClick={() => toggleFieldIn(matchFields, setMatchFields, tf)}
+                          className={`px-2 py-1 rounded-full text-[11px] border ${matchFields.includes(tf) ? "bg-violet-600 text-white border-violet-600" : "bg-white text-slate-500 border-slate-300"}`}
+                        >
+                          {(fields || []).find((f) => f.field_name === tf)?.field_label || tf}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Las demas columnas mapeadas se usaran para completar los registros que coincidan por estas claves
+                    (las columnas marcadas como "Ignorar columna" no se cargan).
+                  </p>
+                  <button
+                    onClick={handleMatchPreview}
+                    disabled={previewing}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-violet-300 text-violet-700 hover:bg-violet-50 disabled:opacity-50"
+                  >
+                    {previewing ? <Spinner /> : <Search className="w-3.5 h-3.5" />} Vista previa de coincidencias
+                  </button>
+                  {matchPreviewResult && (
+                    <p className="text-xs text-slate-600">
+                      De <strong>{matchPreviewResult.total}</strong> registros: <strong className="text-emerald-600">{matchPreviewResult.matched}</strong> coinciden
+                      con datos ya cargados y <strong className="text-indigo-600">{matchPreviewResult.new}</strong> son nuevos.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

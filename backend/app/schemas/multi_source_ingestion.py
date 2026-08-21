@@ -9,6 +9,8 @@ class IngestSourceRequest(BaseModel):
     source_type: str
     source_label: Optional[str] = None
     records: List[Dict[str, Any]]
+    group_by: Optional[List[str]] = None
+    sum_fields: Optional[List[str]] = None
 
 
 class ConsolidateRequest(BaseModel):
@@ -38,6 +40,8 @@ class IngestFromSqlRequest(BaseModel):
     source_label: Optional[str] = None
     connection_id: str
     sql: str
+    group_by: Optional[List[str]] = None
+    sum_fields: Optional[List[str]] = None
 
 
 class ManualOverrideRequest(BaseModel):
@@ -58,3 +62,13 @@ class PreviewSqlRequest(BaseModel):
 
 class ColumnMappingRequest(BaseModel):
     mapping: Dict[str, Optional[str]]
+
+
+class MatchPreviewRequest(BaseModel):
+    match_fields: List[str]
+    records: List[Dict[str, Any]]
+    source_type: Optional[str] = None
+
+
+class StatsConfigRequest(BaseModel):
+    sum_fields: List[str]

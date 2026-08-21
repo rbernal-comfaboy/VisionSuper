@@ -9,6 +9,7 @@ import {
 import { regulatorySpecAPI, multiSourceAPI, signingAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ErrorBanner, ToastStack, type Toast } from "@/components/connector-ui";
 import SourceLoader from "@/components/multi-source/SourceLoader";
+import LiveStats from "@/components/multi-source/LiveStats";
 
 type FieldSpec = {
   field_name: string;
@@ -433,6 +434,8 @@ export default function ConsolidationPage() {
           )}
         </div>
       </div>
+
+      <LiveStats reportCode={reportCode} period={period} fields={structure?.fields} refreshToken={`${sources?.total_raw_records}-${consolidated?.total}`} />
 
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div className="flex items-center gap-3 mb-4">

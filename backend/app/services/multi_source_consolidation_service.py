@@ -158,6 +158,58 @@ async def _apply_homologations(
     return out
 
 
+def _first_non_empty(values: List[Any]) -> Any:
+    for v in values:
+        if v not in (None, ""):
+            return v
+    return None
+
+
+def _aggregate_records(
+    records: List[Dict[str, Any]], group_by: List[str], sum_fields: List[str]
+) -> List[Dict[str, Any]]:
+    """Colapsa varias filas en una sola por cada combinacion de group_by, sumando sum_fields y
+    tomando el primer valor no vacio del grupo para el resto de campos -- mismo criterio que
+    _resolve_field_value usa en consolidate() para elegir un valor entre varias fuentes."""
+    groups: Dict[tuple, List[Dict[str, Any]]] = {}
+    order: List[tuple] = []
+    for rec in records:
+        key = tuple(rec.get(g) for g in group_by)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(rec)
+
+    aggregated = []
+    all_fields: List[str] = []
+    seen_fields = set()
+    for rec in records:
+        for k in rec.keys():
+            if k not in seen_fields:
+                seen_fields.add(k)
+                all_fields.append(k)
+
+    for key in order:
+        group = groups[key]
+        row: Dict[str, Any] = {}
+        for field in all_fields:
+            if field in sum_fields:
+                total = 0.0
+                for r in group:
+                    val = r.get(field)
+                    if val in (None, ""):
+                        continue
+                    try:
+                        total += float(val)
+                    except (TypeError, ValueError):
+                        continue
+                row[field] = total
+            else:
+                row[field] = _first_non_empty([r.get(field) for r in group])
+        aggregated.append(row)
+    return aggregated
+
+
 async def ingest_source_records(
     session: AsyncSession,
     report_code: str,
@@ -166,6 +218,8 @@ async def ingest_source_records(
     source_label: Optional[str],
     records: List[Dict[str, Any]],
     user: User,
+    group_by: Optional[List[str]] = None,
+    sum_fields: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     structure = await get_report_structure(session, report_code)
     if structure is None:
@@ -177,6 +231,12 @@ async def ingest_source_records(
     column_mapping = await get_column_mapping(session, report_code, source_type)
     if column_mapping:
         records = [_apply_column_mapping(r, column_mapping) for r in records]
+
+    # "Agrupar y sumar": se aplica sobre los nombres de campo ya mapeados, antes de homologar
+    # e insertar -- para el caso de una fuente con varias filas por NIT que hay que sumar en
+    # una sola fila por NIT antes de cargarla a la plantilla.
+    if group_by and sum_fields:
+        records = _aggregate_records(records, group_by, sum_fields)
 
     records = [await _apply_homologations(session, structure, r) for r in records]
 
@@ -216,6 +276,129 @@ async def delete_source(session: AsyncSession, report_code: str, period: str, so
     )
     await session.commit()
     return {"ok": True, "deleted": result.rowcount}
+
+
+async def match_preview(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    match_fields: List[str],
+    records: List[Dict[str, Any]],
+    source_type: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Modo 'Buscar coincidencia y completar': antes de cargar, compara las claves de los
+    registros de esta fuente contra las claves ya vistas en staging_raw_records para el mismo
+    reporte/periodo (excluyendo la propia fuente si ya existia, para poder re-analizar sin que
+    se cuente a si misma), y devuelve cuantos coinciden (van a completar filas existentes) vs.
+    cuantos son nuevos."""
+    query = "SELECT record_data FROM staging_raw_records WHERE report_code = :rc AND period = :period"
+    params: Dict[str, Any] = {"rc": report_code, "period": period}
+    if source_type:
+        query += " AND source_type != :st"
+        params["st"] = source_type
+    result = await session.execute(text(query), params)
+    existing_keys = {tuple(row[0].get(f) for f in match_fields) for row in result.all()}
+
+    matched = 0
+    new = 0
+    for rec in records:
+        key = tuple(rec.get(f) for f in match_fields)
+        if key in existing_keys:
+            matched += 1
+        else:
+            new += 1
+    return {"total": len(records), "matched": matched, "new": new}
+
+
+async def get_stats_config(session: AsyncSession, report_code: str) -> List[str]:
+    result = await session.execute(
+        text("SELECT sum_fields FROM report_stats_config WHERE report_code = :rc"),
+        {"rc": report_code},
+    )
+    row = result.fetchone()
+    return row[0] if row else []
+
+
+async def set_stats_config(session: AsyncSession, report_code: str, sum_fields: List[str]) -> List[str]:
+    structure = await get_report_structure(session, report_code)
+    if structure is None:
+        raise HTTPException(404, f"No existe especificacion regulatoria para '{report_code}'")
+    valid_field_names = {f.field_name for f in structure.fields}
+    for f in sum_fields:
+        if f not in valid_field_names:
+            raise HTTPException(400, f"'{f}' no es un campo valido de '{report_code}'")
+
+    await session.execute(
+        text(
+            """
+            INSERT INTO report_stats_config (id, report_code, sum_fields, updated_at)
+            VALUES (:id, :rc, CAST(:fields AS JSONB), now())
+            ON CONFLICT (report_code) DO UPDATE SET sum_fields = CAST(:fields AS JSONB), updated_at = now()
+            """
+        ),
+        {"id": str(uuid.uuid4()), "rc": report_code, "fields": json.dumps(sum_fields)},
+    )
+    await session.commit()
+    return sum_fields
+
+
+async def get_live_stats(session: AsyncSession, report_code: str, period: str) -> Dict[str, Any]:
+    """Estadisticas en vivo mientras se diligencia un reporte: total de registros crudos y
+    consolidados, suma de las columnas configuradas (report_stats_config), y cuantos registros
+    tienen error por cada campo (agregado de lo que ya calcula consolidate()/
+    validate_records_against_spec en staging_consolidated.validation_errors, sin revalidar)."""
+    sum_fields = await get_stats_config(session, report_code)
+
+    raw_result = await session.execute(
+        text("SELECT record_data FROM staging_raw_records WHERE report_code = :rc AND period = :period"),
+        {"rc": report_code, "period": period},
+    )
+    raw_records = [r[0] for r in raw_result.all()]
+
+    sums: Dict[str, float] = {}
+    for field in sum_fields:
+        total = 0.0
+        for rec in raw_records:
+            val = rec.get(field)
+            if val in (None, ""):
+                continue
+            try:
+                total += float(val)
+            except (TypeError, ValueError):
+                continue
+        sums[field] = total
+
+    cons_result = await session.execute(
+        text(
+            "SELECT is_valid, validation_errors FROM staging_consolidated "
+            "WHERE report_code = :rc AND period = :period"
+        ),
+        {"rc": report_code, "period": period},
+    )
+    cons_rows = cons_result.all()
+    error_counts: Dict[str, int] = {}
+    for _, errors in cons_rows:
+        for err in (errors or []):
+            field_name = err.get("field_name")
+            error_counts[field_name] = error_counts.get(field_name, 0) + 1
+
+    structure = await get_report_structure(session, report_code)
+    field_labels = {f.field_name: f.field_label for f in structure.fields} if structure else {}
+    errors_by_field = [
+        {"field_name": fn, "field_label": field_labels.get(fn, fn), "count": c}
+        for fn, c in sorted(error_counts.items(), key=lambda x: -x[1])
+    ]
+
+    return {
+        "report_code": report_code,
+        "period": period,
+        "sum_fields": sum_fields,
+        "sums": sums,
+        "total_raw_records": len(raw_records),
+        "total_consolidated": len(cons_rows),
+        "valid_consolidated": sum(1 for v, _ in cons_rows if v),
+        "errors_by_field": errors_by_field,
+    }
 
 
 async def get_source_summary(session: AsyncSession, report_code: str, period: str) -> Dict[str, Any]:
@@ -518,6 +701,8 @@ async def ingest_from_sql(
     connection_id: str,
     sql: str,
     user: User,
+    group_by: Optional[List[str]] = None,
+    sum_fields: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Ejecuta una consulta SQL puntual contra una conexion ya guardada (misma que usa ETL
     Visual) y registra el resultado como una fuente mas -- para el caso de "faltan empresas,
@@ -540,7 +725,9 @@ async def ingest_from_sql(
     if not records:
         raise HTTPException(400, "La consulta no devolvio filas")
 
-    return await ingest_source_records(session, report_code, period, source_type, source_label, records, user)
+    return await ingest_source_records(
+        session, report_code, period, source_type, source_label, records, user, group_by, sum_fields
+    )
 
 
 def _parse_excel_records(content: bytes) -> List[Dict[str, Any]]:
@@ -647,11 +834,15 @@ async def ingest_from_file(
     filename: str,
     content: bytes,
     user: User,
+    group_by: Optional[List[str]] = None,
+    sum_fields: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Sube un archivo (Excel/CSV/XML) directamente como fuente, sin tener que pegar JSON a
     mano -- mismo camino de ingest_source_records despues de convertir el archivo a filas."""
     records = _parse_file_records(filename, content)
-    return await ingest_source_records(session, report_code, period, source_type, source_label, records, user)
+    return await ingest_source_records(
+        session, report_code, period, source_type, source_label, records, user, group_by, sum_fields
+    )
 
 
 async def get_consolidated_view(

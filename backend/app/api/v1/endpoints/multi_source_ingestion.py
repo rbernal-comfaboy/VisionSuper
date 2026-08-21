@@ -13,9 +13,11 @@ from app.schemas.multi_source_ingestion import (
     IngestFromSqlRequest,
     IngestSourceRequest,
     ManualOverrideRequest,
+    MatchPreviewRequest,
     PreviewSqlRequest,
     PriorityRulesRequest,
     ReconcileRequest,
+    StatsConfigRequest,
     SubmitToWorkflowRequest,
 )
 from app.services.auth_service import get_current_user
@@ -33,6 +35,7 @@ async def ingest_source(
     return await svc.ingest_source_records(
         db, request.report_code, request.period, request.source_type,
         request.source_label, request.records, current_user,
+        request.group_by, request.sum_fields,
     )
 
 
@@ -94,13 +97,18 @@ async def ingest_from_file(
     period: str,
     source_type: str = Form(...),
     source_label: Optional[str] = Form(None),
+    group_by: Optional[str] = Form(None),
+    sum_fields: Optional[str] = Form(None),
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     content = await file.read()
+    group_by_list = [f.strip() for f in group_by.split(",") if f.strip()] if group_by else None
+    sum_fields_list = [f.strip() for f in sum_fields.split(",") if f.strip()] if sum_fields else None
     return await svc.ingest_from_file(
         db, report_code, period, source_type, source_label, file.filename, content, current_user,
+        group_by_list, sum_fields_list,
     )
 
 
@@ -155,6 +163,48 @@ async def remap_source(
     return await svc.remap_existing_records(db, report_code, period, source_type, request.mapping)
 
 
+@router.post("/sources/match-preview/{report_code}/{period}")
+async def match_preview(
+    report_code: str,
+    period: str,
+    request: MatchPreviewRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.match_preview(
+        db, report_code, period, request.match_fields, request.records, request.source_type,
+    )
+
+
+@router.get("/stats-config/{report_code}")
+async def get_stats_config(
+    report_code: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return {"sum_fields": await svc.get_stats_config(db, report_code)}
+
+
+@router.put("/stats-config/{report_code}")
+async def set_stats_config(
+    report_code: str,
+    request: StatsConfigRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return {"sum_fields": await svc.set_stats_config(db, report_code, request.sum_fields)}
+
+
+@router.get("/live-stats/{report_code}/{period}")
+async def live_stats(
+    report_code: str,
+    period: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.get_live_stats(db, report_code, period)
+
+
 @router.post("/sources-from-sql/{report_code}/{period}")
 async def ingest_from_sql(
     report_code: str,
@@ -166,6 +216,7 @@ async def ingest_from_sql(
     return await svc.ingest_from_sql(
         db, report_code, period, request.source_type, request.source_label,
         request.connection_id, request.sql, current_user,
+        request.group_by, request.sum_fields,
     )
 
 

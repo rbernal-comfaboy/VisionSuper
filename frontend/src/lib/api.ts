@@ -218,6 +218,13 @@ export const regulatorySpecAPI = {
 
 export const multiSourceAPI = {
   ingestSource: (data: any) => api.post("/multi-source/sources", data),
+  matchPreview: (reportCode: string, period: string, matchFields: string[], records: any[], sourceType?: string) =>
+    api.post(`/multi-source/sources/match-preview/${reportCode}/${period}`, { match_fields: matchFields, records, source_type: sourceType }),
+  getStatsConfig: (reportCode: string) => api.get(`/multi-source/stats-config/${reportCode}`),
+  setStatsConfig: (reportCode: string, sumFields: string[]) =>
+    api.put(`/multi-source/stats-config/${reportCode}`, { sum_fields: sumFields }),
+  getLiveStats: (reportCode: string, period: string) =>
+    api.get(`/multi-source/live-stats/${reportCode}/${period}`),
   getSources: (reportCode: string, period: string) =>
     api.get(`/multi-source/sources/${reportCode}/${period}`),
   getCompleteness: (reportCode: string, period: string) =>
@@ -237,16 +244,18 @@ export const multiSourceAPI = {
   downloadExcel: (reportId: string) =>
     api.get(`/multi-source/download-excel/${reportId}`, { responseType: "blob" }),
   getHistory: (reportCode: string) => api.get(`/multi-source/history/${reportCode}`),
-  ingestFromFile: (reportCode: string, period: string, sourceType: string, sourceLabel: string, file: File) => {
+  ingestFromFile: (reportCode: string, period: string, sourceType: string, sourceLabel: string, file: File, groupBy?: string[], sumFields?: string[]) => {
     const form = new FormData();
     form.append("source_type", sourceType);
     if (sourceLabel) form.append("source_label", sourceLabel);
+    if (groupBy?.length) form.append("group_by", groupBy.join(","));
+    if (sumFields?.length) form.append("sum_fields", sumFields.join(","));
     form.append("file", file);
     return api.post(`/multi-source/sources/upload/${reportCode}/${period}`, form, {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
-  ingestFromSql: (reportCode: string, period: string, data: { source_type: string; source_label?: string; connection_id: string; sql: string }) =>
+  ingestFromSql: (reportCode: string, period: string, data: { source_type: string; source_label?: string; connection_id: string; sql: string; group_by?: string[]; sum_fields?: string[] }) =>
     api.post(`/multi-source/sources-from-sql/${reportCode}/${period}`, data),
   manualOverride: (reportCode: string, period: string, data: { key_fields: string[]; key_values: any; field_name: string; value: any }) =>
     api.post(`/multi-source/manual-override/${reportCode}/${period}`, data),

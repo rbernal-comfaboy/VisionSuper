@@ -12,6 +12,7 @@ import {
 import { columnConfigAPI, regulatorySpecAPI, multiSourceAPI } from "@/lib/api";
 import SigningPanel from "@/components/signing/SigningPanel";
 import SourceLoader from "@/components/multi-source/SourceLoader";
+import LiveStats from "@/components/multi-source/LiveStats";
 import type { ColumnValidation } from "@/types/column-config";
 
 const FALLBACK_CONFIGS: ColumnValidation[] = [
@@ -332,6 +333,13 @@ export default function WizardStepPage() {
                 </div>
               </div>
             )}
+
+            <LiveStats
+              reportCode={reportCode}
+              period={period}
+              fields={columnConfigs.map((c) => ({ field_name: c.field, field_label: c.header_name }))}
+              refreshToken={msSources?.total_raw_records}
+            />
           </div>
         )}
 
@@ -372,6 +380,13 @@ export default function WizardStepPage() {
                 </p>
               </div>
             )}
+
+            <LiveStats
+              reportCode={reportCode}
+              period={period}
+              fields={columnConfigs.map((c) => ({ field_name: c.field, field_label: c.header_name }))}
+              refreshToken={msCompletionSummary?.total}
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className={`p-5 rounded-xl border ${state.reconciled ? "bg-emerald-50 border-emerald-200" : "bg-slate-50 border-slate-200"}`}>
