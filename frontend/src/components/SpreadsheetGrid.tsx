@@ -43,6 +43,12 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
     const selectedCoordsRef = useRef<[number, number] | null>(null);
     const formulaInputRef = useRef<HTMLInputElement>(null);
 
+    // Buscador: jspreadsheet ya trae su propia caja de busqueda (con la etiqueta en ingles
+    // "Search"), pero queda en su propia fila del toolbar interno y no se puede reubicar ni
+    // traducir por props. Se oculta esa caja nativa y se maneja la busqueda con un input propio
+    // (llamando a inst.search) para poder ponerlo junto a la barra de formulas y en espanol.
+    const [searchValue, setSearchValue] = useState<string>("");
+
     useImperativeHandle(ref, () => ({
       getRecords: () => {
         const inst = instanceRef.current;
@@ -130,6 +136,9 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
         ],
       });
       instanceRef.current = instances[0];
+      setSearchValue("");
+      const nativeSearchBox = containerRef.current.querySelector<HTMLElement>(".jss_search");
+      if (nativeSearchBox) nativeSearchBox.style.display = "none";
 
       return () => {
         if (containerRef.current) {
@@ -304,6 +313,11 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       onChange?.();
     }, [onChange]);
 
+    const handleSearchChange = useCallback((value: string) => {
+      setSearchValue(value);
+      instanceRef.current?.search(value);
+    }, []);
+
     return (
       <div className="w-full">
         <div className="flex items-center gap-2 mb-1 border border-slate-300 rounded-md bg-white px-2 py-1">
@@ -325,6 +339,14 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
             onBlur={commitFormulaValue}
             placeholder="Selecciona una celda..."
             className="flex-1 text-sm px-1 py-0.5 outline-none"
+          />
+          <span className="text-slate-300 select-none">|</span>
+          <input
+            type="text"
+            value={searchValue}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            placeholder="Buscar..."
+            className="w-48 text-sm px-2 py-0.5 outline-none border border-slate-200 rounded"
           />
         </div>
         {/* jspreadsheet dimensiona su tabla interna (.jss_content) al ancho real de las columnas
