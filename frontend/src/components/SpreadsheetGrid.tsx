@@ -126,12 +126,6 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
             },
             oninsertrow: () => onChange?.(),
             ondeleterow: () => onChange?.(),
-            onselection: (instance: any, x1: number, y1: number) => {
-              const helpers = (jspreadsheet as any).helpers;
-              selectedCoordsRef.current = [x1, y1];
-              setSelectedCellName(helpers.getCellNameFromCoords(x1, y1));
-              setFormulaValue(String(instance.getValueFromCoords(x1, y1) ?? ""));
-            },
           } as any,
         ],
       });
@@ -222,14 +216,57 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
     }, []);
 
     useEffect(() => {
+      // El callback onselection de las options de jspreadsheet no se invoca de forma
+      // confiable con esta version de la libreria (igual que onbeforepaste/onpaste), asi que
+      // la barra de formulas no reflejaba la celda que el usuario acababa de clickear o
+      // navegar con el teclado. En su lugar, se escucha el click/teclado directamente sobre el
+      // contenedor y se lee el estado real de seleccion de jspreadsheet (inst.selectedCell)
+      // justo despues de que su propio manejador (sincrono) termine de procesar el evento.
+      const container = containerRef.current;
+      if (!container) return;
+
+      const syncFromSelection = () => {
+        const inst = instanceRef.current;
+        if (!inst) return;
+        const sel = inst.selectedCell;
+        if (!sel) return;
+        const x = Number(sel[0]);
+        const y = Number(sel[1]);
+        if (Number.isNaN(x) || Number.isNaN(y)) return;
+        selectedCoordsRef.current = [x, y];
+        const helpers = (jspreadsheet as any).helpers;
+        setSelectedCellName(helpers.getCellNameFromCoords(x, y));
+        if (document.activeElement !== formulaInputRef.current) {
+          setFormulaValue(String(inst.getValueFromCoords(x, y) ?? ""));
+        }
+      };
+
+      const handlePointer = () => setTimeout(syncFromSelection, 0);
+      const handleKey = (e: KeyboardEvent) => {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "Enter"].includes(e.key)) {
+          setTimeout(syncFromSelection, 0);
+        }
+      };
+      container.addEventListener("mouseup", handlePointer);
+      container.addEventListener("keyup", handleKey);
+      return () => {
+        container.removeEventListener("mouseup", handlePointer);
+        container.removeEventListener("keyup", handleKey);
+      };
+    }, [columnsKey, height]);
+
+    useEffect(() => {
       const inst = instanceRef.current;
       if (!inst) return;
       const helpers = (jspreadsheet as any).helpers;
       const fieldOrder = fieldOrderRef.current;
 
       if (paintedCellsRef.current.size > 0) {
-        const toReset: Record<string, any> = {};
-        for (const cellName of paintedCellsRef.current) toReset[cellName] = null;
+        // resetStyle espera un string (o array) por celda, no null -- internamente hace
+        // n.split(";") sobre ese valor; pasar null revienta con "Cannot read properties of
+        // null (reading 'length')". Un string vacio equivale a "sin estilos".
+        const toReset: Record<string, string> = {};
+        for (const cellName of paintedCellsRef.current) toReset[cellName] = "";
         inst.resetStyle(toReset, true);
         paintedCellsRef.current.clear();
       }
