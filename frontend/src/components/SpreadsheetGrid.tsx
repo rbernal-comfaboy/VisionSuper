@@ -115,6 +115,10 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
               const coords = selectedCoordsRef.current;
               if (!coords) return;
               const [sx, sy] = coords;
+              // Si el cambio viene de la propia barra de formulas (el usuario esta escribiendo
+              // ahi), no se sobreescribe su valor en edicion con el de la celda -- la barra ya
+              // es la fuente de verdad mientras tiene el foco.
+              if (document.activeElement === formulaInputRef.current) return;
               const touched = (cellRecords || []).some((r: any) => Number(r.x) === sx && Number(r.y) === sy);
               if (touched) {
                 setFormulaValue(String(instanceRef.current?.getValueFromCoords(sx, sy) ?? ""));
@@ -247,14 +251,21 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       }
     }, [externalErrors]);
 
-    const commitFormulaValue = useCallback(() => {
+    // Como en Excel: la barra de formulas esta ligada a la celda seleccionada -- cada
+    // caracter que se escribe ahi se refleja de inmediato en la celda (no solo al confirmar
+    // con Enter o al perder el foco).
+    const handleFormulaInputChange = useCallback((value: string) => {
+      setFormulaValue(value);
       const inst = instanceRef.current;
       const coords = selectedCoordsRef.current;
       if (!inst || !coords) return;
       const [x, y] = coords;
-      inst.setValueFromCoords(x, y, formulaValue, true);
+      inst.setValueFromCoords(x, y, value, true);
+    }, []);
+
+    const commitFormulaValue = useCallback(() => {
       onChange?.();
-    }, [formulaValue, onChange]);
+    }, [onChange]);
 
     return (
       <div className="w-full">
@@ -267,7 +278,7 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
             ref={formulaInputRef}
             type="text"
             value={formulaValue}
-            onChange={(e) => setFormulaValue(e.target.value)}
+            onChange={(e) => handleFormulaInputChange(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 commitFormulaValue();
