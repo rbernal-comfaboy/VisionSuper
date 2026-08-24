@@ -49,6 +49,25 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
     // (llamando a inst.search) para poder ponerlo junto a la barra de formulas y en espanol.
     const [searchValue, setSearchValue] = useState<string>("");
 
+    // Formato de columna (como en Excel): el usuario puede forzar Texto/Numero entero/Numero
+    // decimal desde el menu contextual del encabezado, sobreescribiendo el data_type que trae
+    // la plantilla. jspreadsheet no permite cambiar el "type" de una columna en caliente, asi
+    // que un cambio de formato fuerza a recrear la hoja (formatVersion) preservando los datos
+    // actuales via pendingDataRef.
+    const columnFormatOverridesRef = useRef<Record<number, "text" | "integer" | "decimal">>({});
+    const pendingDataRef = useRef<any[][] | null>(null);
+    const [formatVersion, setFormatVersion] = useState(0);
+    const [formatMenu, setFormatMenu] = useState<{ x: number; y: number; colIdx: number } | null>(null);
+
+    const applyColumnFormat = useCallback((colIdx: number, format: "text" | "integer" | "decimal") => {
+      const inst = instanceRef.current;
+      if (!inst) return;
+      columnFormatOverridesRef.current[colIdx] = format;
+      pendingDataRef.current = inst.getData();
+      setFormatVersion((v) => v + 1);
+      setFormatMenu(null);
+    }, []);
+
     useImperativeHandle(ref, () => ({
       getRecords: () => {
         const inst = instanceRef.current;
@@ -61,6 +80,8 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       },
     }));
 
+    const lastColumnsKeyRef = useRef<string | null>(null);
+
     useEffect(() => {
       if (!containerRef.current) return;
       // En desarrollo, React StrictMode invoca este efecto dos veces (montar -> limpiar ->
@@ -69,12 +90,23 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       // encimada -- se fuerza a vaciar el contenedor antes de crear la instancia.
       containerRef.current.innerHTML = "";
 
+      // Si realmente cambio el set de columnas (ej. otro reporte), los overrides de formato de
+      // la hoja anterior ya no aplican -- si solo cambio el formatVersion (el usuario ajusto el
+      // formato de una columna), se conservan.
+      if (lastColumnsKeyRef.current !== null && lastColumnsKeyRef.current !== columnsKey) {
+        columnFormatOverridesRef.current = {};
+      }
+      lastColumnsKeyRef.current = columnsKey;
+
       const fieldOrder = columnConfigs.map((c) => c.field);
       fieldOrderRef.current = fieldOrder;
 
-      const columns = columnConfigs.map((c) => {
-        const isNumeric = c.data_type === "integer" || c.data_type === "decimal";
-        const decimals = c.data_type === "decimal" ? (c.validation?.params?.decimals ?? 2) : 0;
+      const columns = columnConfigs.map((c, idx) => {
+        const defaultFormat: "text" | "integer" | "decimal" =
+          c.data_type === "integer" ? "integer" : c.data_type === "decimal" ? "decimal" : "text";
+        const format = columnFormatOverridesRef.current[idx] ?? defaultFormat;
+        const isNumeric = format === "integer" || format === "decimal";
+        const decimals = format === "decimal" ? (c.validation?.params?.decimals ?? 2) : 0;
         return {
           // Con type:"numeric" + mask, jspreadsheet interpreta "." como separador de miles y
           // "," como decimal al escribir o pegar (ej. "8.002.000,00"), guarda el numero real
@@ -92,7 +124,11 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       });
       isNumericColRef.current = columns.map((c) => c.type === "numeric");
 
-      const data = (initialRows || []).map((row) => fieldOrder.map((f) => row[f] ?? ""));
+      // Si el remount viene de un cambio de formato de columna (no de cambiar de reporte),
+      // se reutilizan los datos que ya estaban en la hoja en vez de los initialRows originales,
+      // para no perder lo que el usuario ya habia escrito o pegado.
+      const data = pendingDataRef.current ?? (initialRows || []).map((row) => fieldOrder.map((f) => row[f] ?? ""));
+      pendingDataRef.current = null;
 
       const instances = jspreadsheet(containerRef.current, {
         worksheets: [
@@ -155,10 +191,11 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
         }
         instanceRef.current = null;
       };
-      // Solo se reinicializa la hoja si cambia el set de columnas (ej. cambio de reporte) --
-      // los datos y errores se actualizan por metodos imperativos para no perder la edicion en curso.
+      // Se reinicializa la hoja si cambia el set de columnas (ej. cambio de reporte) o si el
+      // usuario cambio el formato de una columna (formatVersion) -- los datos y errores se
+      // actualizan por metodos imperativos para no perder la edicion en curso en los demas casos.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [columnsKey, height]);
+    }, [columnsKey, height, formatVersion]);
 
     useEffect(() => {
       // jspreadsheet no re-usa su propio parser de mascara numerica al pegar (solo lo aplica
@@ -227,6 +264,42 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       window.addEventListener("paste", handleWindowPaste, true);
       return () => window.removeEventListener("paste", handleWindowPaste, true);
     }, []);
+
+    useEffect(() => {
+      // El callback contextMenu de las options de jspreadsheet tampoco se invoca de forma
+      // confiable con esta version de la libreria (mismo problema que onselection y
+      // onbeforepaste/onpaste). Para poder ofrecer "Formato de columna" al hacer clic derecho
+      // en un encabezado, se intercepta el evento nativo "contextmenu" en fase de captura sobre
+      // window, se cancela el menu nativo de jspreadsheet solo cuando el clic fue sobre un
+      // encabezado, y se muestra un menu propio.
+      const handleContextMenu = (e: MouseEvent) => {
+        const container = containerRef.current;
+        if (!container || !(e.target instanceof Element) || !container.contains(e.target)) return;
+        const headerCell = e.target.closest("thead td[data-x]");
+        if (!headerCell) return;
+        const colIdx = Number(headerCell.getAttribute("data-x"));
+        if (Number.isNaN(colIdx)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setFormatMenu({ x: e.clientX, y: e.clientY, colIdx });
+      };
+      window.addEventListener("contextmenu", handleContextMenu, true);
+      return () => window.removeEventListener("contextmenu", handleContextMenu, true);
+    }, []);
+
+    useEffect(() => {
+      if (!formatMenu) return;
+      const close = () => setFormatMenu(null);
+      const closeOnEscape = (e: KeyboardEvent) => {
+        if (e.key === "Escape") close();
+      };
+      window.addEventListener("click", close);
+      window.addEventListener("keydown", closeOnEscape);
+      return () => {
+        window.removeEventListener("click", close);
+        window.removeEventListener("keydown", closeOnEscape);
+      };
+    }, [formatMenu]);
 
     useEffect(() => {
       // El callback onselection de las options de jspreadsheet no se invoca de forma
@@ -358,6 +431,33 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
             disponible del contenedor padre -- sin este overflow-x propio, la tabla se desborda
             silenciosamente fuera de la tarjeta en vez de generar una barra de desplazamiento. */}
         <div ref={containerRef} className="w-full overflow-x-auto" />
+        {formatMenu && (
+          <div
+            className="fixed z-[200] bg-white border border-slate-300 rounded-md shadow-lg py-1 text-sm min-w-[160px]"
+            style={{ left: formatMenu.x, top: formatMenu.y }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-3 py-1 text-xs font-medium text-slate-400 select-none">Formato de columna</div>
+            <button
+              className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
+              onClick={() => applyColumnFormat(formatMenu.colIdx, "text")}
+            >
+              Texto
+            </button>
+            <button
+              className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
+              onClick={() => applyColumnFormat(formatMenu.colIdx, "integer")}
+            >
+              Numero entero
+            </button>
+            <button
+              className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
+              onClick={() => applyColumnFormat(formatMenu.colIdx, "decimal")}
+            >
+              Numero decimal
+            </button>
+          </div>
+        )}
       </div>
     );
   }
