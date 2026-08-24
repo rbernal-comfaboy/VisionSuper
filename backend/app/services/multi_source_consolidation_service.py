@@ -128,34 +128,53 @@ async def remap_existing_records(
     return {"ok": True, "remapped": len(rows)}
 
 
-async def _apply_homologations(
-    session: AsyncSession, structure, record: Dict[str, Any]
-) -> Dict[str, Any]:
-    """Traduce codigos crudos a los codigos vigentes de master_homologations antes de
-    guardar el registro, para los campos que tengan domain_category. Si el valor ya es un
-    target_code valido, o no coincide con ningun source_code conocido, se deja tal cual
-    (nunca se inventa un codigo -- queda para revision/edicion manual)."""
+async def _load_homologation_map(session: AsyncSession, category: str) -> Dict[str, str]:
+    """Trae de una sola consulta todo el mapa source_code -> target_code de una categoria de
+    homologacion. Se usa para poblar un cache por categoria y evitar una consulta SQL por cada
+    campo de cada registro (con 1M registros, esa version N+1 significaba millones de
+    round-trips secuenciales a la base de datos)."""
+    result = await session.execute(
+        text(
+            "SELECT source_code, target_code FROM master_homologations "
+            "WHERE category = :cat AND is_active = TRUE"
+        ),
+        {"cat": category},
+    )
+    return {row[0]: row[1] for row in result.all()}
+
+
+async def _apply_homologations_bulk(
+    session: AsyncSession, structure, records: List[Dict[str, Any]]
+) -> List[Dict[str, Any]]:
+    """Traduce codigos crudos a los codigos vigentes de master_homologations antes de guardar
+    los registros, para los campos que tengan domain_category. Si el valor ya es un target_code
+    valido, o no coincide con ningun source_code conocido, se deja tal cual (nunca se inventa un
+    codigo -- queda para revision/edicion manual).
+
+    Version por lotes: carga el mapa completo de cada categoria una sola vez (no una consulta
+    por campo por registro) y despues solo hace lookups en memoria sobre todos los registros."""
     domain_fields = [f for f in structure.fields if f.domain_category]
     if not domain_fields:
-        return record
+        return records
 
-    out = dict(record)
+    maps_by_category: Dict[str, Dict[str, str]] = {}
     for field in domain_fields:
-        value = out.get(field.field_name)
-        if value in (None, ""):
-            continue
-        str_value = str(value)
-        result = await session.execute(
-            text(
-                "SELECT target_code FROM master_homologations "
-                "WHERE category = :cat AND source_code = :code AND is_active = TRUE LIMIT 1"
-            ),
-            {"cat": field.domain_category, "code": str_value},
-        )
-        target = result.scalar_one_or_none()
-        if target and target != str_value:
-            out[field.field_name] = target
-    return out
+        if field.domain_category not in maps_by_category:
+            maps_by_category[field.domain_category] = await _load_homologation_map(session, field.domain_category)
+
+    out_records = []
+    for record in records:
+        out = dict(record)
+        for field in domain_fields:
+            value = out.get(field.field_name)
+            if value in (None, ""):
+                continue
+            str_value = str(value)
+            target = maps_by_category[field.domain_category].get(str_value)
+            if target and target != str_value:
+                out[field.field_name] = target
+        out_records.append(out)
+    return out_records
 
 
 def _first_non_empty(values: List[Any]) -> Any:
@@ -210,6 +229,48 @@ def _aggregate_records(
     return aggregated
 
 
+_RAW_RECORDS_INSERT_CHUNK_SIZE = 5000
+
+
+async def _bulk_insert_raw_records(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    source_type: str,
+    source_label: Optional[str],
+    records: List[Dict[str, Any]],
+    user: User,
+) -> None:
+    """Inserta los registros en staging_raw_records en lotes de varias filas por sentencia,
+    en vez de un INSERT (y un round-trip a la base de datos) por cada fila -- con 1M registros
+    la version fila-por-fila tomaba minutos/horas; en lotes de ~5000 son unos cientos de
+    sentencias en total."""
+    for start in range(0, len(records), _RAW_RECORDS_INSERT_CHUNK_SIZE):
+        chunk = records[start:start + _RAW_RECORDS_INSERT_CHUNK_SIZE]
+        values_sql = []
+        params: Dict[str, Any] = {
+            "report_code": report_code,
+            "period": period,
+            "source_type": source_type,
+            "source_label": source_label,
+            "user_id": str(user.id),
+        }
+        for i, record in enumerate(chunk):
+            values_sql.append(
+                f"(:id{i}, :report_code, :period, :source_type, :source_label, "
+                f"CAST(:record_data{i} AS JSONB), :user_id, now())"
+            )
+            params[f"id{i}"] = str(uuid.uuid4())
+            params[f"record_data{i}"] = json.dumps(record)
+        sql = (
+            "INSERT INTO staging_raw_records "
+            "(id, report_code, period, source_type, source_label, record_data, created_by_id, created_at) "
+            "VALUES " + ", ".join(values_sql)
+        )
+        await session.execute(text(sql), params)
+    await session.commit()
+
+
 async def ingest_source_records(
     session: AsyncSession,
     report_code: str,
@@ -238,28 +299,9 @@ async def ingest_source_records(
     if group_by and sum_fields:
         records = _aggregate_records(records, group_by, sum_fields)
 
-    records = [await _apply_homologations(session, structure, r) for r in records]
+    records = await _apply_homologations_bulk(session, structure, records)
 
-    for record in records:
-        await session.execute(
-            text(
-                """
-                INSERT INTO staging_raw_records
-                    (id, report_code, period, source_type, source_label, record_data, created_by_id, created_at)
-                VALUES (:id, :report_code, :period, :source_type, :source_label, CAST(:record_data AS JSONB), :user_id, now())
-                """
-            ),
-            {
-                "id": str(uuid.uuid4()),
-                "report_code": report_code,
-                "period": period,
-                "source_type": source_type,
-                "source_label": source_label,
-                "record_data": json.dumps(record),
-                "user_id": str(user.id),
-            },
-        )
-    await session.commit()
+    await _bulk_insert_raw_records(session, report_code, period, source_type, source_label, records, user)
     return {"ok": True, "inserted": len(records)}
 
 
@@ -435,6 +477,92 @@ async def get_source_records(
         {"report_code": report_code, "period": period, "source_type": source_type},
     )
     return [r[0] for r in result.all()]
+
+
+async def count_source_records(session: AsyncSession, report_code: str, period: str, source_type: str) -> int:
+    """Conteo rapido (usa el indice por fuente) para que el frontend decida si abrir la fuente
+    en la hoja de captura manual (pocos miles de filas) o en la vista paginada de solo lectura
+    con edicion por lotes (fuentes grandes, potencialmente ~1M filas)."""
+    result = await session.execute(
+        text(
+            "SELECT count(*) FROM staging_raw_records "
+            "WHERE report_code = :report_code AND period = :period AND source_type = :source_type"
+        ),
+        {"report_code": report_code, "period": period, "source_type": source_type},
+    )
+    return result.scalar_one()
+
+
+async def get_source_records_page(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    source_type: str,
+    after_id: Optional[str],
+    limit: int,
+) -> Dict[str, Any]:
+    """Pagina los registros de una fuente por keyset (id > after_id ORDER BY id LIMIT n) en vez
+    de OFFSET -- con ~1M filas, OFFSET se degrada linealmente con la profundidad de la pagina;
+    keyset usa el indice ix_staging_raw_records_source_keyset sin importar que tan adentro se
+    este paginando. Se usa desde la vista de "fuente grande" (grid virtualizado) para traer
+    bloques de filas a medida que el usuario hace scroll, en vez de todo el dataset de una vez."""
+    limit = max(1, min(limit, 5000))
+    params: Dict[str, Any] = {
+        "report_code": report_code, "period": period, "source_type": source_type, "limit": limit,
+    }
+    where_cursor = ""
+    if after_id:
+        where_cursor = "AND id > :after_id"
+        params["after_id"] = after_id
+
+    result = await session.execute(
+        text(
+            f"""
+            SELECT id, record_data FROM staging_raw_records
+            WHERE report_code = :report_code AND period = :period AND source_type = :source_type
+            {where_cursor}
+            ORDER BY id
+            LIMIT :limit
+            """
+        ),
+        params,
+    )
+    rows = result.all()
+    records = [{"id": str(r[0]), **r[1]} for r in rows]
+    next_after_id = str(rows[-1][0]) if len(rows) == limit else None
+    return {"records": records, "next_after_id": next_after_id, "has_more": next_after_id is not None}
+
+
+async def update_source_records(
+    session: AsyncSession,
+    report_code: str,
+    period: str,
+    source_type: str,
+    updates: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Actualiza puntualmente algunas filas de una fuente ya cargada (cada item trae {id,
+    record_data}) -- usado por la vista de "fuente grande" para guardar ediciones hechas sobre
+    los bloques de filas ya visitados, sin tener que reenviar el dataset completo. El volumen
+    tipico por request es de decenas/cientos de celdas editadas (lo que el usuario alcanzo a
+    tocar en pantalla), asi que no hace falta el mismo trato en lotes que el insert masivo."""
+    updated = 0
+    for item in updates:
+        result = await session.execute(
+            text(
+                "UPDATE staging_raw_records SET record_data = CAST(:record_data AS JSONB) "
+                "WHERE id = :id AND report_code = :report_code AND period = :period AND source_type = :source_type"
+            ),
+            {
+                "id": item["id"],
+                "record_data": json.dumps(item["record_data"]),
+                "report_code": report_code,
+                "period": period,
+                "source_type": source_type,
+            },
+        )
+        updated += result.rowcount
+    await session.commit()
+    return {"ok": True, "updated": updated}
 
 
 async def get_completeness(session: AsyncSession, report_code: str, period: str) -> Dict[str, Any]:

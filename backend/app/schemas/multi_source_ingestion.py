@@ -72,3 +72,12 @@ class MatchPreviewRequest(BaseModel):
 
 class StatsConfigRequest(BaseModel):
     sum_fields: List[str]
+
+
+class SourceRecordUpdateItem(BaseModel):
+    id: str
+    record_data: Dict[str, Any]
+
+
+class UpdateSourceRecordsRequest(BaseModel):
+    updates: List[SourceRecordUpdateItem]

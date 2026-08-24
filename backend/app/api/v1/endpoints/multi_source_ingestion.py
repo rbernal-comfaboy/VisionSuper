@@ -19,6 +19,7 @@ from app.schemas.multi_source_ingestion import (
     ReconcileRequest,
     StatsConfigRequest,
     SubmitToWorkflowRequest,
+    UpdateSourceRecordsRequest,
 )
 from app.services.auth_service import get_current_user
 from app.services import multi_source_consolidation_service as svc
@@ -58,6 +59,44 @@ async def get_source_records(
     current_user: User = Depends(get_current_user),
 ):
     return await svc.get_source_records(db, report_code, period, source_type)
+
+
+@router.get("/sources/{report_code}/{period}/{source_type}/records-count")
+async def count_source_records(
+    report_code: str,
+    period: str,
+    source_type: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    count = await svc.count_source_records(db, report_code, period, source_type)
+    return {"count": count}
+
+
+@router.get("/sources/{report_code}/{period}/{source_type}/records-page")
+async def get_source_records_page(
+    report_code: str,
+    period: str,
+    source_type: str,
+    after_id: Optional[str] = None,
+    limit: int = 1000,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await svc.get_source_records_page(db, report_code, period, source_type, after_id, limit)
+
+
+@router.patch("/sources/{report_code}/{period}/{source_type}/records")
+async def update_source_records(
+    report_code: str,
+    period: str,
+    source_type: str,
+    request: UpdateSourceRecordsRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    updates = [u.model_dump() for u in request.updates]
+    return await svc.update_source_records(db, report_code, period, source_type, updates)
 
 
 @router.delete("/sources/{report_code}/{period}/{source_type}")
