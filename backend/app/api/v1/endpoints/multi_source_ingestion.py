@@ -79,11 +79,12 @@ async def get_source_records_page(
     period: str,
     source_type: str,
     after_id: Optional[str] = None,
+    offset: Optional[int] = None,
     limit: int = 1000,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return await svc.get_source_records_page(db, report_code, period, source_type, after_id, limit)
+    return await svc.get_source_records_page(db, report_code, period, source_type, after_id, offset, limit)
 
 
 @router.patch("/sources/{report_code}/{period}/{source_type}/records")

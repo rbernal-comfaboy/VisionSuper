@@ -498,22 +498,34 @@ async def get_source_records_page(
     report_code: str,
     period: str,
     source_type: str,
-    after_id: Optional[str],
-    limit: int,
+    after_id: Optional[str] = None,
+    offset: Optional[int] = None,
+    limit: int = 1000,
 ) -> Dict[str, Any]:
-    """Pagina los registros de una fuente por keyset (id > after_id ORDER BY id LIMIT n) en vez
-    de OFFSET -- con ~1M filas, OFFSET se degrada linealmente con la profundidad de la pagina;
-    keyset usa el indice ix_staging_raw_records_source_keyset sin importar que tan adentro se
-    este paginando. Se usa desde la vista de "fuente grande" (grid virtualizado) para traer
-    bloques de filas a medida que el usuario hace scroll, en vez de todo el dataset de una vez."""
+    """Pagina los registros de una fuente. Dos modos, sobre el mismo indice
+    ix_staging_raw_records_source_keyset:
+
+    - `after_id` (keyset, id > after_id ORDER BY id LIMIT n): para consumo estrictamente
+      secuencial (ej. exportar/recorrer todo el dataset una vez) -- no se degrada con la
+      profundidad, pero solo permite avanzar, no pedir un bloque arbitrario.
+    - `offset` (ORDER BY id OFFSET o LIMIT n): para acceso aleatorio por indice de fila, que es
+      el contrato que necesita un grid virtualizado (ej. AG Grid Infinite Row Model pide bloques
+      por [startRow, endRow), incluyendo saltar directo a la mitad del dataset si el usuario
+      arrastra la barra de scroll). Con el indice compuesto, el OFFSET solo recorre entradas del
+      indice (no trae las filas saltadas), asi que sigue siendo rapido incluso en offsets altos
+      dentro de un dataset de ~1M filas."""
     limit = max(1, min(limit, 5000))
     params: Dict[str, Any] = {
         "report_code": report_code, "period": period, "source_type": source_type, "limit": limit,
     }
     where_cursor = ""
+    offset_clause = ""
     if after_id:
         where_cursor = "AND id > :after_id"
         params["after_id"] = after_id
+    elif offset:
+        offset_clause = "OFFSET :offset"
+        params["offset"] = max(0, offset)
 
     result = await session.execute(
         text(
@@ -523,6 +535,7 @@ async def get_source_records_page(
             {where_cursor}
             ORDER BY id
             LIMIT :limit
+            {offset_clause}
             """
         ),
         params,

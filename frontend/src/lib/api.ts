@@ -229,6 +229,17 @@ export const multiSourceAPI = {
     api.get(`/multi-source/sources/${reportCode}/${period}`),
   getSourceRecords: (reportCode: string, period: string, sourceType: string) =>
     api.get(`/multi-source/sources/${reportCode}/${period}/${sourceType}/records`),
+  countSourceRecords: (reportCode: string, period: string, sourceType: string) =>
+    api.get(`/multi-source/sources/${reportCode}/${period}/${sourceType}/records-count`),
+  getSourceRecordsPage: (
+    reportCode: string, period: string, sourceType: string,
+    opts: { afterId?: string | null; offset?: number; limit?: number } = {}
+  ) =>
+    api.get(`/multi-source/sources/${reportCode}/${period}/${sourceType}/records-page`, {
+      params: { after_id: opts.afterId || undefined, offset: opts.offset, limit: opts.limit ?? 1000 },
+    }),
+  updateSourceRecords: (reportCode: string, period: string, sourceType: string, updates: { id: string; record_data: Record<string, any> }[]) =>
+    api.patch(`/multi-source/sources/${reportCode}/${period}/${sourceType}/records`, { updates }),
   getCompleteness: (reportCode: string, period: string) =>
     api.get(`/multi-source/completeness/${reportCode}/${period}`),
   consolidate: (reportCode: string, period: string, keyFields: string[], priorityRules?: any) =>

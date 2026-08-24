@@ -5,7 +5,12 @@ import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2, Lay
 import { multiSourceAPI, dataAssistantAPI, regulatorySpecAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ConfirmDialog } from "@/components/connector-ui";
 import SpreadsheetGrid, { type SpreadsheetGridHandle } from "@/components/SpreadsheetGrid";
+import LargeSourceGrid from "@/components/multi-source/LargeSourceGrid";
 import type { ColumnValidation } from "@/types/column-config";
+
+// Por encima de este numero de filas, SpreadsheetGrid (jspreadsheet-ce, sin virtualizacion) se
+// vuelve impractico -- se abre en LargeSourceGrid (AG Grid con Infinite Row Model) en su lugar.
+const LARGE_SOURCE_THRESHOLD = 3000;
 
 type Mode = "file" | "sql" | "etl" | "json" | "remap" | "grid" | null;
 
@@ -75,6 +80,8 @@ export default function SourceLoader({
   // registros (borrarlos y volver a insertarlos) en vez de duplicarlos.
   const [editingSourceType, setEditingSourceType] = useState<string | null>(null);
   const [loadingSourceRecords, setLoadingSourceRecords] = useState(false);
+  // Fuente grande abierta en la vista virtualizada (AG Grid) en vez de SpreadsheetGrid.
+  const [largeSource, setLargeSource] = useState<{ sourceType: string; sourceLabel: string; totalCount: number } | null>(null);
 
   const [validating, setValidating] = useState(false);
   const [gridValidation, setGridValidation] = useState<any>(null);
@@ -132,6 +139,17 @@ export default function SourceLoader({
   const openGridEdit = async (sourceTypeToEdit: string, sourceLabelToEdit: string) => {
     setLoadingSourceRecords(true);
     try {
+      const countRes = await multiSourceAPI.countSourceRecords(reportCode, period, sourceTypeToEdit);
+      const totalCount = countRes.data.count as number;
+
+      // Fuentes grandes (archivo/SQL/ETL con muchas filas) no caben comodas en SpreadsheetGrid
+      // (jspreadsheet-ce no virtualiza filas) -- se abren en la vista con AG Grid + paginado en
+      // vez de traer todo el dataset al navegador de una vez.
+      if (totalCount > LARGE_SOURCE_THRESHOLD) {
+        setLargeSource({ sourceType: sourceTypeToEdit, sourceLabel: sourceLabelToEdit || "", totalCount });
+        return;
+      }
+
       const res = await multiSourceAPI.getSourceRecords(reportCode, period, sourceTypeToEdit);
       setMode("grid");
       setSourceType(sourceTypeToEdit);
@@ -842,6 +860,19 @@ export default function SourceLoader({
             </button>
           </div>
         </div>
+      )}
+
+      {largeSource && (
+        <LargeSourceGrid
+          reportCode={reportCode}
+          period={period}
+          sourceType={largeSource.sourceType}
+          sourceLabel={largeSource.sourceLabel}
+          totalCount={largeSource.totalCount}
+          columnConfigs={gridColumnConfigs}
+          onClose={() => setLargeSource(null)}
+          pushToast={pushToast}
+        />
       )}
     </div>
   );
