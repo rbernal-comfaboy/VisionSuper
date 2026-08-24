@@ -6,6 +6,22 @@ import "jspreadsheet-ce/dist/jspreadsheet.css";
 import "jsuites/dist/jsuites.css";
 import type { ColumnValidation } from "@/types/column-config";
 
+// Por encima de este numero de filas pegadas, jspreadsheet insertandolas todas de un solo
+// golpe (su comportamiento nativo de pegado) bloquea el hilo principal el tiempo suficiente
+// para que el navegador marque la pestana como "no responde" -- se procesan en cambio en
+// lotes, cediendo el hilo entre cada uno, con una barra de progreso.
+const LARGE_PASTE_ROW_THRESHOLD = 500;
+const PASTE_CHUNK_ROWS = 300;
+
+function normalizeNumericValue(val: string): string {
+  const raw = (val ?? "").trim();
+  if (raw === "") return val;
+  if (raw === "-" || raw === "–") return "0";
+  const cleaned = raw.replace(/\./g, "").replace(",", ".");
+  const num = Number(cleaned);
+  return Number.isNaN(num) ? val : String(num);
+}
+
 export interface SpreadsheetGridHandle {
   /** Filas actuales de la hoja (una fila = un objeto con los field_name como llaves), sin
    * incluir filas totalmente en blanco (la fila de repuesto que jspreadsheet siempre agrega). */
@@ -58,6 +74,53 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
     const pendingDataRef = useRef<any[][] | null>(null);
     const [formatVersion, setFormatVersion] = useState(0);
     const [formatMenu, setFormatMenu] = useState<{ x: number; y: number; colIdx: number } | null>(null);
+
+    // Progreso de un pegado grande (ver LARGE_PASTE_ROW_THRESHOLD) en curso.
+    const [pasteProgress, setPasteProgress] = useState<{ done: number; total: number } | null>(null);
+    const pasteCancelRef = useRef(false);
+
+    const runChunkedPaste = useCallback(
+      async (inst: any, startCol: number, startRow: number, grid: string[][], isNumericCol: boolean[]) => {
+        pasteCancelRef.current = false;
+        const total = grid.length;
+        setPasteProgress({ done: 0, total });
+
+        const neededRows = startRow + total;
+        let currentRows: number = inst.rows.length;
+
+        for (let r = 0; r < total; r += PASTE_CHUNK_ROWS) {
+          if (pasteCancelRef.current) break;
+          const chunkEnd = Math.min(r + PASTE_CHUNK_ROWS, total);
+
+          if (neededRows > currentRows) {
+            const toAdd = Math.min(chunkEnd - r, neededRows - currentRows);
+            if (toAdd > 0) {
+              inst.insertRow(toAdd);
+              currentRows += toAdd;
+            }
+          }
+
+          for (let rr = r; rr < chunkEnd; rr++) {
+            const row = grid[rr];
+            const y = startRow + rr;
+            for (let cc = 0; cc < row.length; cc++) {
+              const col = startCol + cc;
+              const value = isNumericCol[col] ? normalizeNumericValue(row[cc]) : row[cc];
+              inst.setValueFromCoords(col, y, value, true);
+            }
+          }
+
+          setPasteProgress({ done: chunkEnd, total });
+          // Cede el hilo principal entre lotes para que el navegador siga pintando/respondiendo
+          // (sin esto, aunque el trabajo este "troceado", JS sigue ejecutandolo todo de corrido).
+          await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+        }
+
+        setPasteProgress(null);
+        onChange?.();
+      },
+      [onChange]
+    );
 
     const applyColumnFormat = useCallback((colIdx: number, format: "text" | "integer" | "decimal") => {
       const inst = instanceRef.current;
@@ -212,41 +275,41 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
         const inst = instanceRef.current;
         if (!container || !inst || !(e.target instanceof Node) || !container.contains(e.target)) return;
 
-        const isNumericCol = isNumericColRef.current;
-        if (!isNumericCol.some(Boolean)) return;
-
         const text = e.clipboardData?.getData("text/plain");
         if (!text) return;
 
         const sel = inst.selectedCell;
         if (!sel) return;
         const startCol = Number(sel[0]);
-        if (Number.isNaN(startCol)) return;
+        const startRow = Number(sel[1]);
+        if (Number.isNaN(startCol) || Number.isNaN(startRow)) return;
 
         const rows = text.replace(/\r/g, "").split("\n");
         while (rows.length && rows[rows.length - 1] === "") rows.pop();
         const grid = rows.map((r) => r.split("\t"));
+        if (grid.length === 0) return;
+
+        const isNumericCol = isNumericColRef.current;
+
+        // Pegado grande (ej. 400 mil filas copiadas de Excel): se toma el control completo del
+        // pegado -- jspreadsheet nunca llega a procesarlo, se inserta en lotes con progreso.
+        if (grid.length > LARGE_PASTE_ROW_THRESHOLD) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          runChunkedPaste(inst, startCol, startRow, grid, isNumericCol);
+          return;
+        }
+
+        if (!isNumericCol.some(Boolean)) return;
 
         let changed = false;
-        const normalizeCell = (val: string): string => {
-          const raw = val.trim();
-          if (raw === "") return val;
-          if (raw === "-" || raw === "–") {
-            changed = true;
-            return "0";
-          }
-          const cleaned = raw.replace(/\./g, "").replace(",", ".");
-          const num = Number(cleaned);
-          if (!Number.isNaN(num) && cleaned !== raw) {
-            changed = true;
-            return String(num);
-          }
-          return val;
-        };
         const normalized = grid.map((row) =>
           row.map((val, cOffset) => {
             const col = startCol + cOffset;
-            return isNumericCol[col] ? normalizeCell(val) : val;
+            if (!isNumericCol[col]) return val;
+            const n = normalizeNumericValue(val);
+            if (n !== val) changed = true;
+            return n;
           })
         );
         if (!changed) return;
@@ -263,7 +326,7 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       };
       window.addEventListener("paste", handleWindowPaste, true);
       return () => window.removeEventListener("paste", handleWindowPaste, true);
-    }, []);
+    }, [runChunkedPaste]);
 
     useEffect(() => {
       // El callback contextMenu de las options de jspreadsheet tampoco se invoca de forma
@@ -456,6 +519,40 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
             >
               Numero decimal
             </button>
+          </div>
+        )}
+        {pasteProgress && (
+          <div className="fixed inset-0 z-[300] bg-black/40 flex items-center justify-center">
+            <div className="bg-white rounded-lg shadow-xl p-5 w-80">
+              <p className="text-sm font-medium text-slate-700 mb-2">
+                Pegando {pasteProgress.total.toLocaleString("es-CO")} fila(s)...
+              </p>
+              <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden mb-2">
+                <div
+                  className="bg-indigo-600 h-2 transition-all"
+                  style={{ width: `${Math.round((pasteProgress.done / pasteProgress.total) * 100)}%` }}
+                />
+              </div>
+              <p className="text-xs text-slate-500 mb-3">
+                {pasteProgress.done.toLocaleString("es-CO")} de {pasteProgress.total.toLocaleString("es-CO")} (
+                {Math.round((pasteProgress.done / pasteProgress.total) * 100)}%)
+                {pasteProgress.total > 20000 && (
+                  <>
+                    {" "}
+                    — para volumenes tan grandes, "Archivo (Excel/CSV/XML)" suele ser mas rapido y la hoja queda
+                    mas agil despues de cargar.
+                  </>
+                )}
+              </p>
+              <button
+                onClick={() => {
+                  pasteCancelRef.current = true;
+                }}
+                className="w-full text-xs font-medium text-slate-600 border border-slate-300 rounded-lg py-1.5 hover:bg-slate-50"
+              >
+                Cancelar
+              </button>
+            </div>
           </div>
         )}
       </div>
