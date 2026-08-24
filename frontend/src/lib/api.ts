@@ -227,6 +227,8 @@ export const multiSourceAPI = {
     api.get(`/multi-source/live-stats/${reportCode}/${period}`),
   getSources: (reportCode: string, period: string) =>
     api.get(`/multi-source/sources/${reportCode}/${period}`),
+  getSourceRecords: (reportCode: string, period: string, sourceType: string) =>
+    api.get(`/multi-source/sources/${reportCode}/${period}/${sourceType}/records`),
   getCompleteness: (reportCode: string, period: string) =>
     api.get(`/multi-source/completeness/${reportCode}/${period}`),
   consolidate: (reportCode: string, period: string, keyFields: string[], priorityRules?: any) =>

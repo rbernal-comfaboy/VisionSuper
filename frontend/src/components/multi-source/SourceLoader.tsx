@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2, Layers, GitMerge, Search, Table, ShieldCheck, AlertTriangle, Maximize2, Minimize2 } from "lucide-react";
+import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2, Layers, GitMerge, Search, Table, ShieldCheck, AlertTriangle, Maximize2, Minimize2, PenSquare } from "lucide-react";
 import { multiSourceAPI, dataAssistantAPI, regulatorySpecAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ConfirmDialog } from "@/components/connector-ui";
 import SpreadsheetGrid, { type SpreadsheetGridHandle } from "@/components/SpreadsheetGrid";
@@ -70,6 +70,11 @@ export default function SourceLoader({
 
   const [gridRecordCount, setGridRecordCount] = useState(0);
   const spreadsheetRef = React.useRef<SpreadsheetGridHandle>(null);
+  const [gridInitialRows, setGridInitialRows] = useState<Record<string, any>[] | undefined>(undefined);
+  // Cuando se abre el grid para editar una fuente ya cargada, "Cargar" debe reemplazar esos
+  // registros (borrarlos y volver a insertarlos) en vez de duplicarlos.
+  const [editingSourceType, setEditingSourceType] = useState<string | null>(null);
+  const [loadingSourceRecords, setLoadingSourceRecords] = useState(false);
 
   const [validating, setValidating] = useState(false);
   const [gridValidation, setGridValidation] = useState<any>(null);
@@ -120,6 +125,24 @@ export default function SourceLoader({
     setGridValidation(null);
     setExternalErrors({});
     setGridFullScreen(false);
+    setGridInitialRows(undefined);
+    setEditingSourceType(null);
+  };
+
+  const openGridEdit = async (sourceTypeToEdit: string, sourceLabelToEdit: string) => {
+    setLoadingSourceRecords(true);
+    try {
+      const res = await multiSourceAPI.getSourceRecords(reportCode, period, sourceTypeToEdit);
+      setMode("grid");
+      setSourceType(sourceTypeToEdit);
+      setSourceLabel(sourceLabelToEdit || "");
+      setGridInitialRows(res.data || []);
+      setEditingSourceType(sourceTypeToEdit);
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error cargando los registros de la fuente");
+    } finally {
+      setLoadingSourceRecords(false);
+    }
   };
 
   const handleGridChange = () => {
@@ -182,6 +205,11 @@ export default function SourceLoader({
     }
     setBusy(true);
     try {
+      // Si se abrio el grid desde "Ver/editar" de una fuente ya cargada, se reemplazan sus
+      // registros (se borran los anteriores) en vez de duplicarlos al volver a cargar.
+      if (editingSourceType && editingSourceType === sourceType) {
+        await multiSourceAPI.deleteSource(reportCode, period, editingSourceType);
+      }
       const res = await multiSourceAPI.ingestSource({
         report_code: reportCode, period, source_type: sourceType, source_label: sourceLabel || null, records,
       });
@@ -411,6 +439,12 @@ export default function SourceLoader({
 
   const renderGridEditor = (fullscreen: boolean) => (
     <div className={fullscreen ? "flex flex-col h-full" : ""}>
+      {editingSourceType && (
+        <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5 mb-2">
+          Editando los registros ya cargados de <strong>{sourceLabel || editingSourceType}</strong>. Al cargar, se
+          reemplazan los registros anteriores de esta fuente por los que queden en la hoja.
+        </p>
+      )}
       <div className="flex justify-between items-center mb-2">
         <p className="text-xs text-slate-500">
           Las columnas son exactamente los campos de la plantilla — no hace falta mapear. Hoja de calculo completa:
@@ -436,8 +470,10 @@ export default function SourceLoader({
       </div>
       <div className={fullscreen ? "flex-1 min-h-0" : ""}>
         <SpreadsheetGrid
+          key={editingSourceType || "new"}
           ref={spreadsheetRef}
           columnConfigs={gridColumnConfigs}
+          initialRows={gridInitialRows}
           externalErrors={externalErrors}
           height={fullscreen ? "calc(100vh - 260px)" : "500px"}
           onChange={handleGridChange}
@@ -472,7 +508,8 @@ export default function SourceLoader({
           disabled={busy}
           className="w-full mt-3 flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
         >
-          {busy ? <Spinner /> : <Plus className="w-4 h-4" />} Cargar {gridRecordCount} registro(s)
+          {busy ? <Spinner /> : <Plus className="w-4 h-4" />}
+          {editingSourceType ? `Guardar cambios (${gridRecordCount} registro(s))` : `Cargar ${gridRecordCount} registro(s)`}
         </button>
       )}
     </div>
@@ -486,6 +523,14 @@ export default function SourceLoader({
             <span key={i} className="flex items-center gap-1.5 text-xs px-2.5 py-1 bg-slate-100 rounded-full text-slate-600">
               <span className="font-medium">{s.source_label || s.source_type}</span>
               <span className="text-slate-400">{s.records} reg.</span>
+              <button
+                onClick={() => openGridEdit(s.source_type, s.source_label)}
+                disabled={loadingSourceRecords}
+                title="Ver y editar en la hoja de calculo"
+                className="text-slate-400 hover:text-emerald-600 disabled:opacity-50"
+              >
+                <PenSquare className="w-3 h-3" />
+              </button>
               <button
                 onClick={() => openRemap(s.source_type)}
                 title="Corregir mapeo de columnas de esta fuente"
@@ -545,7 +590,13 @@ export default function SourceLoader({
           ) : (
             <div className="grid grid-cols-2 gap-2 mb-2">
               <Field label="Tipo de fuente">
-                <input className={inputCls} value={sourceType} onChange={(e) => setSourceType(e.target.value)} placeholder="CONTABLE" />
+                <input
+                  className={inputCls}
+                  value={sourceType}
+                  onChange={(e) => setSourceType(e.target.value)}
+                  placeholder="CONTABLE"
+                  readOnly={!!editingSourceType}
+                />
               </Field>
               <Field label="Etiqueta (opcional)">
                 <input className={inputCls} value={sourceLabel} onChange={(e) => setSourceLabel(e.target.value)} placeholder="Reporte contable" />
@@ -786,7 +837,8 @@ export default function SourceLoader({
               disabled={busy}
               className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
             >
-              {busy ? <Spinner /> : <Plus className="w-4 h-4" />} Cargar {gridRecordCount} registro(s)
+              {busy ? <Spinner /> : <Plus className="w-4 h-4" />}
+          {editingSourceType ? `Guardar cambios (${gridRecordCount} registro(s))` : `Cargar ${gridRecordCount} registro(s)`}
             </button>
           </div>
         </div>

@@ -420,6 +420,23 @@ async def get_source_summary(session: AsyncSession, report_code: str, period: st
     return {"report_code": report_code, "period": period, "sources": sources, "total_raw_records": total.scalar_one()}
 
 
+async def get_source_records(
+    session: AsyncSession, report_code: str, period: str, source_type: str
+) -> List[Dict[str, Any]]:
+    """Registros ya cargados de una fuente puntual, tal como quedaron en staging_raw_records
+    (ya con el mapeo de columnas aplicado) -- para poder abrirlos en la hoja de calculo manual
+    y editarlos sin tener que volver a mapear ni a subir el archivo/consulta original."""
+    result = await session.execute(
+        text(
+            "SELECT record_data FROM staging_raw_records "
+            "WHERE report_code = :report_code AND period = :period AND source_type = :source_type "
+            "ORDER BY id"
+        ),
+        {"report_code": report_code, "period": period, "source_type": source_type},
+    )
+    return [r[0] for r in result.all()]
+
+
 async def get_completeness(session: AsyncSession, report_code: str, period: str) -> Dict[str, Any]:
     structure = await get_report_structure(session, report_code)
     if structure is None:
