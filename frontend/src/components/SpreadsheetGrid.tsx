@@ -137,8 +137,12 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       });
       instanceRef.current = instances[0];
       setSearchValue("");
-      const nativeSearchBox = containerRef.current.querySelector<HTMLElement>(".jss_search");
-      if (nativeSearchBox) nativeSearchBox.style.display = "none";
+      // El input trae la clase jss_search, pero jspreadsheet lo envuelve en un <label>Search:
+      // ...</label> -- ocultar solo el input dejaba visible el texto "Search:" suelto.
+      const nativeSearchInput = containerRef.current.querySelector<HTMLElement>(".jss_search");
+      const nativeSearchLabel = nativeSearchInput?.closest("label");
+      if (nativeSearchLabel) nativeSearchLabel.style.display = "none";
+      else if (nativeSearchInput) nativeSearchInput.style.display = "none";
 
       return () => {
         if (containerRef.current) {
