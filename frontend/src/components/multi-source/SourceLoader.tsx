@@ -835,16 +835,17 @@ export default function SourceLoader({
               </p>
               <div className="max-h-64 overflow-y-auto space-y-1.5">
                 {detectedColumns.map((col) => (
-                  <div key={col} className="flex items-center gap-2 text-xs">
-                    <span
-                      className="flex-1 min-w-0 font-mono text-slate-600 break-words"
-                      title={col}
-                    >
+                  // Fila apilada (nombre arriba, selector abajo) en vez de una fila horizontal:
+                  // con nombres de columna largos, un layout horizontal obligaba a elegir entre
+                  // truncar el nombre o dejar que el selector (que trae w-full de inputCls,
+                  // ganando el conflicto de ancho contra cualquier w-XX que se le agregue) se
+                  // comiera todo el espacio y aplastara el nombre a una sola letra por linea.
+                  <div key={col} className="border border-slate-200 rounded-lg px-2.5 py-2">
+                    <p className="font-mono text-xs text-slate-600 break-words mb-1" title={col}>
                       {col}
-                    </span>
-                    <span className="text-slate-300 shrink-0">→</span>
+                    </p>
                     <select
-                      className={inputCls + " text-xs py-1 shrink-0 w-56"}
+                      className={inputCls + " text-xs py-1 mt-0"}
                       value={columnMapping[col] || ""}
                       onChange={(e) => setColumnMapping((m) => ({ ...m, [col]: e.target.value }))}
                     >
