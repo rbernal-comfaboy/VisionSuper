@@ -203,8 +203,8 @@ export const dataAssistantAPI = {
 export const regulatorySpecAPI = {
   listStructures: () => api.get("/regulatory-spec/"),
   getStructure: (reportCode: string) => api.get(`/regulatory-spec/${reportCode}`),
-  validate: (reportCode: string, records: any[]) =>
-    api.post("/regulatory-spec/validate", { report_code: reportCode, records }),
+  validate: (reportCode: string, records: any[], fieldNames?: string[]) =>
+    api.post("/regulatory-spec/validate", { report_code: reportCode, records, field_names: fieldNames }),
   importXml: (data: { code: string; name: string; chapter: string; description?: string; xml_content: string }) =>
     api.post("/regulatory-spec/import-xml", data),
   domainCategories: () => api.get("/regulatory-spec/domain-categories/list"),

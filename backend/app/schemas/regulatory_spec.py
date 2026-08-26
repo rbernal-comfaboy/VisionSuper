@@ -33,6 +33,11 @@ class RegulatoryReportStructureResponse(BaseModel):
 class ValidateRecordsRequest(BaseModel):
     report_code: str
     records: List[Dict[str, Any]]
+    # Si se pasa, solo se validan estos campos (obligatoriedad incluida) -- para fuentes
+    # parciales donde solo un subconjunto de columnas de la plantilla aplica (ver "activar y
+    # desactivar campos" en el mapeo de fuentes). Si se omite, se valida contra todos los
+    # campos de la estructura (comportamiento de siempre).
+    field_names: Optional[List[str]] = None
 
 
 class FieldValidationError(BaseModel):

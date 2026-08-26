@@ -1,6 +1,6 @@
 import re
 import xml.etree.ElementTree as ET
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Iterable, List, Optional
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -44,10 +44,18 @@ async def _valid_domain_codes(session: AsyncSession, category: str) -> Optional[
 
 
 async def validate_records_against_spec(
-    session: AsyncSession, report_code: str, records: List[Dict[str, Any]]
+    session: AsyncSession,
+    report_code: str,
+    records: List[Dict[str, Any]],
+    field_names: Optional[Iterable[str]] = None,
 ) -> List[Dict[str, Any]]:
     """Valida una lista de registros contra la especificacion de campos de una estructura
     regulatoria (obligatoriedad, longitud maxima, tipo de dato y tabla de dominio).
+
+    field_names: si se pasa, solo se validan esos campos (obligatoriedad incluida) -- se usa
+    para fuentes parciales donde solo un subconjunto de columnas de la plantilla aplica (ver
+    validate_source en multi_source_consolidation_service.py); si se omite, se valida contra
+    todos los campos de la estructura (comportamiento de siempre, ej. captura manual completa).
 
     Devuelve una lista de errores (vacia si es valido). No lanza excepcion: quien llama decide
     que hacer con los errores (ej. bloquear el envio, generar build_error_xml, etc.).
@@ -62,11 +70,16 @@ async def validate_records_against_spec(
             }
         ]
 
+    fields_to_check = structure.fields
+    if field_names is not None:
+        allowed = set(field_names)
+        fields_to_check = [f for f in structure.fields if f.field_name in allowed]
+
     domain_cache: Dict[str, Optional[set]] = {}
     errors: List[Dict[str, Any]] = []
 
     for idx, row in enumerate(records):
-        for field in structure.fields:
+        for field in fields_to_check:
             value = row.get(field.field_name)
             is_empty = value is None or (isinstance(value, str) and value.strip() == "")
 

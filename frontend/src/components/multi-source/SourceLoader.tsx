@@ -128,14 +128,21 @@ export default function SourceLoader({
   const [externalErrors, setExternalErrors] = useState<Record<string, string>>({});
   const [gridFullScreen, setGridFullScreen] = useState(false);
 
-  const gridColumnConfigs: ColumnValidation[] = (fields || []).map((f) => ({
-    field: f.field_name,
-    header_name: f.field_label,
-    data_type: f.data_type === "NUMERICO" ? "decimal" : f.data_type === "FECHA" ? "date" : "string",
-    required: f.is_required,
-    default_value: "",
-    validation: f.max_length ? { type: "text_length", params: { max_length: f.max_length } } : undefined,
-  }));
+  // Al abrir "Ver" sobre una fuente ya cargada con mapeo (archivo/SQL/JSON), la hoja y la
+  // validacion se restringen a los campos que esa fuente realmente mapeo -- null significa "sin
+  // restriccion" (captura manual nueva, sin mapeo de por medio: se ven/validan los 16 campos).
+  const [gridActiveFields, setGridActiveFields] = useState<string[] | null>(null);
+
+  const gridColumnConfigs: ColumnValidation[] = (fields || [])
+    .filter((f) => gridActiveFields === null || gridActiveFields.includes(f.field_name))
+    .map((f) => ({
+      field: f.field_name,
+      header_name: f.field_label,
+      data_type: f.data_type === "NUMERICO" ? "decimal" : f.data_type === "FECHA" ? "date" : "string",
+      required: f.is_required,
+      default_value: "",
+      validation: f.max_length ? { type: "text_length", params: { max_length: f.max_length } } : undefined,
+    }));
 
   useEffect(() => {
     if (mode === "sql" && connections.length === 0) {
@@ -175,6 +182,7 @@ export default function SourceLoader({
     setGridInitialRows(undefined);
     setEditingSourceType(null);
     setGridInstanceKey("new");
+    setGridActiveFields(null);
   };
 
   const openGridEdit = async (sourceTypeToEdit: string, sourceLabelToEdit: string) => {
@@ -192,12 +200,26 @@ export default function SourceLoader({
       }
 
       const res = await multiSourceAPI.getSourceRecords(reportCode, period, sourceTypeToEdit);
+
+      // Si esta fuente tiene un mapeo de columnas guardado (archivo/SQL/JSON), solo esos
+      // campos son "activos" para ella -- la hoja y "Validar" se restringen a esos, en vez de
+      // mostrar/exigir los 16 campos de la plantilla completa.
+      let activeFields: string[] | null = null;
+      try {
+        const mappingRes = await multiSourceAPI.getColumnMapping(reportCode, sourceTypeToEdit);
+        const mapped = Array.from(new Set(Object.values(mappingRes.data || {}).filter(Boolean))) as string[];
+        if (mapped.length > 0) activeFields = mapped;
+      } catch {
+        // sin mapeo guardado (ej. fuente cargada por captura manual) -- se ven/validan todos los campos
+      }
+
       setMode("grid");
       setSourceType(sourceTypeToEdit);
       setSourceLabel(sourceLabelToEdit || "");
       setGridInitialRows(res.data || []);
       setEditingSourceType(sourceTypeToEdit);
       setGridInstanceKey(sourceTypeToEdit);
+      setGridActiveFields(activeFields);
     } catch (e: any) {
       pushToast("err", e?.response?.data?.detail || "Error cargando los registros de la fuente");
     } finally {
@@ -221,7 +243,7 @@ export default function SourceLoader({
     }
     setValidating(true);
     try {
-      const res = await regulatorySpecAPI.validate(reportCode, records);
+      const res = await regulatorySpecAPI.validate(reportCode, records, gridActiveFields || undefined);
       const errorsByField: Record<string, number> = {};
       const cellErrs: Record<string, string> = {};
       for (const err of res.data.errors || []) {

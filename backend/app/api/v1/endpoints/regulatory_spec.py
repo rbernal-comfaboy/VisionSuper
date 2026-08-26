@@ -122,7 +122,7 @@ async def validate_records(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    errors = await validate_records_against_spec(db, request.report_code, request.records)
+    errors = await validate_records_against_spec(db, request.report_code, request.records, request.field_names)
     return ValidateRecordsResponse(
         is_valid=len(errors) == 0,
         total_records=len(request.records),
