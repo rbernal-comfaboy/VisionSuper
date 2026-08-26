@@ -12,6 +12,36 @@ import type { ColumnValidation } from "@/types/column-config";
 // vuelve impractico -- se abre en LargeSourceGrid (AG Grid con Infinite Row Model) en su lugar.
 const LARGE_SOURCE_THRESHOLD = 3000;
 
+// Mapeo automatico de columnas: normaliza nombres (sin tildes, minusculas, solo letras/numeros)
+// para comparar la columna de origen contra field_name/field_label de la plantilla, asi la
+// mayoria de las columnas quedan mapeadas solas y el usuario solo revisa/corrige lo dudoso.
+function _normalizeForMatch(s: string): string {
+  // Se quitan los signos diacriticos (tildes) caracter por caracter en vez de con una clase de
+  // regex [̀-ͯ] -- esa notacion es propensa a que un editor la reescriba como los
+  // caracteres combinantes literales (invisibles/fragiles en el codigo fuente).
+  const decomposed = s.normalize("NFD");
+  let out = "";
+  for (const ch of decomposed) {
+    const code = ch.codePointAt(0) || 0;
+    if (code >= 0x0300 && code <= 0x036f) continue;
+    out += ch;
+  }
+  return out.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function _autoMatchColumn(
+  column: string,
+  fields: { field_name: string; field_label: string }[]
+): string {
+  const normCol = _normalizeForMatch(column);
+  if (!normCol) return "";
+  const byName = fields.find((f) => _normalizeForMatch(f.field_name) === normCol);
+  if (byName) return byName.field_name;
+  const byLabel = fields.find((f) => _normalizeForMatch(f.field_label) === normCol);
+  if (byLabel) return byLabel.field_name;
+  return "";
+}
+
 type Mode = "file" | "sql" | "etl" | "json" | "remap" | "grid" | null;
 
 function _applyMappingLocally(record: Record<string, any>, mapping: Record<string, string>): Record<string, any> {
@@ -46,6 +76,10 @@ export default function SourceLoader({
   const [sourceType, setSourceType] = useState("");
   const [sourceLabel, setSourceLabel] = useState("");
   const [busy, setBusy] = useState(false);
+  // Porcentaje de subida durante "Cargar"/"Guardar avance" (null = sin progreso medible, ej.
+  // Consulta SQL/Pipeline ETL, donde el trabajo pesado ocurre del lado del servidor y no hay
+  // bytes que subir para medir).
+  const [submitProgress, setSubmitProgress] = useState<number | null>(null);
 
   const [jsonText, setJsonText] = useState("[\n  {\n    \n  }\n]");
 
@@ -236,6 +270,7 @@ export default function SourceLoader({
       return;
     }
     setBusy(true);
+    setSubmitProgress(0);
     try {
       // Si se abrio el grid desde "Ver/editar" de una fuente ya cargada (o ya se guardo un
       // avance antes en esta misma sesion), se reemplazan sus registros (se borran los
@@ -243,9 +278,10 @@ export default function SourceLoader({
       if (editingSourceType && editingSourceType === sourceType) {
         await multiSourceAPI.deleteSource(reportCode, period, editingSourceType);
       }
-      const res = await multiSourceAPI.ingestSource({
-        report_code: reportCode, period, source_type: sourceType, source_label: sourceLabel || null, records,
-      });
+      const res = await multiSourceAPI.ingestSource(
+        { report_code: reportCode, period, source_type: sourceType, source_label: sourceLabel || null, records },
+        setSubmitProgress
+      );
       pushToast(
         "ok",
         closeAfter ? `${res.data.inserted} registro(s) cargados desde '${sourceType}'` : `Avance guardado: ${res.data.inserted} registro(s)`
@@ -260,11 +296,34 @@ export default function SourceLoader({
       pushToast("err", e?.response?.data?.detail || "Error guardando los registros");
     } finally {
       setBusy(false);
+      setSubmitProgress(null);
     }
   };
 
   const handleSubmitGrid = () => persistGrid(true);
   const handleSaveProgress = () => persistGrid(false);
+
+  const renderSubmitProgress = () => {
+    if (!busy) return null;
+    return (
+      <div className="mt-2">
+        <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+          {submitProgress !== null ? (
+            <div className="bg-indigo-600 h-2 transition-all" style={{ width: `${submitProgress}%` }} />
+          ) : (
+            <div className="bg-indigo-600 h-2 w-1/3 animate-pulse" />
+          )}
+        </div>
+        <p className="text-xs text-slate-400 mt-1 text-center">
+          {submitProgress !== null
+            ? submitProgress < 100
+              ? `Subiendo... ${submitProgress}%`
+              : "Procesando en el servidor..."
+            : "Procesando..."}
+        </p>
+      </div>
+    );
+  };
 
   const mappedTargetFields = Array.from(new Set(Object.values(columnMapping).filter(Boolean))) as string[];
 
@@ -302,9 +361,34 @@ export default function SourceLoader({
     } catch {
       // sin mapeo guardado todavia
     }
+
+    // Primero se respeta el mapeo ya guardado para esta fuente (si lo hay); las columnas sin
+    // mapeo guardado se intentan mapear automaticamente comparando su nombre contra los campos
+    // de la plantilla -- el usuario solo revisa/corrige lo que quede en "Ignorar columna".
     const merged: Record<string, string> = {};
-    for (const c of columns) merged[c] = saved[c] || "";
+    const usedTargets = new Set<string>();
+    for (const c of columns) {
+      if (saved[c]) {
+        merged[c] = saved[c] as string;
+        usedTargets.add(saved[c] as string);
+      }
+    }
+    let autoMatched = 0;
+    for (const c of columns) {
+      if (merged[c]) continue;
+      const auto = _autoMatchColumn(c, fields || []);
+      if (auto && !usedTargets.has(auto)) {
+        merged[c] = auto;
+        usedTargets.add(auto);
+        autoMatched++;
+      } else {
+        merged[c] = "";
+      }
+    }
     setColumnMapping(merged);
+    if (autoMatched > 0) {
+      pushToast("ok", `${autoMatched} columna(s) mapeada(s) automaticamente — revisa las demas`);
+    }
   };
 
   const handleAnalyze = async () => {
@@ -427,6 +511,7 @@ export default function SourceLoader({
     const aggSumFields = loadMode === "aggregate" ? sumFields : undefined;
 
     setBusy(true);
+    setSubmitProgress(mode === "json" || mode === "file" ? 0 : null);
     try {
       let inserted = 0;
       if (mode === "json") {
@@ -437,16 +522,17 @@ export default function SourceLoader({
         } catch (e: any) {
           pushToast("err", "El JSON no es valido: " + e.message);
           setBusy(false);
+          setSubmitProgress(null);
           return;
         }
-        const res = await multiSourceAPI.ingestSource({
-          report_code: reportCode, period, source_type: sourceType, source_label: sourceLabel || null, records,
-          group_by: aggGroupBy, sum_fields: aggSumFields,
-        });
+        const res = await multiSourceAPI.ingestSource(
+          { report_code: reportCode, period, source_type: sourceType, source_label: sourceLabel || null, records, group_by: aggGroupBy, sum_fields: aggSumFields },
+          setSubmitProgress
+        );
         inserted = res.data.inserted;
       } else if (mode === "file") {
-        if (!file) { pushToast("err", "Selecciona un archivo"); setBusy(false); return; }
-        const res = await multiSourceAPI.ingestFromFile(reportCode, period, sourceType, sourceLabel, file, aggGroupBy, aggSumFields);
+        if (!file) { pushToast("err", "Selecciona un archivo"); setBusy(false); setSubmitProgress(null); return; }
+        const res = await multiSourceAPI.ingestFromFile(reportCode, period, sourceType, sourceLabel, file, aggGroupBy, aggSumFields, setSubmitProgress);
         inserted = res.data.inserted;
       } else if (mode === "sql") {
         if (!sqlConnectionId || !sqlText.trim()) { pushToast("err", "Selecciona la conexion y escribe la consulta"); setBusy(false); return; }
@@ -467,6 +553,7 @@ export default function SourceLoader({
       pushToast("err", e?.response?.data?.detail || "Error cargando la fuente");
     } finally {
       setBusy(false);
+      setSubmitProgress(null);
     }
   };
 
@@ -746,13 +833,18 @@ export default function SourceLoader({
               <p className="text-xs font-semibold text-slate-600 mb-2">
                 Mapea cada columna de origen al campo real del reporte (queda guardado para la proxima vez)
               </p>
-              <div className="max-h-48 overflow-y-auto space-y-1.5">
+              <div className="max-h-64 overflow-y-auto space-y-1.5">
                 {detectedColumns.map((col) => (
                   <div key={col} className="flex items-center gap-2 text-xs">
-                    <span className="w-40 truncate font-mono text-slate-600" title={col}>{col}</span>
-                    <span className="text-slate-300">→</span>
+                    <span
+                      className="flex-1 min-w-0 font-mono text-slate-600 break-words"
+                      title={col}
+                    >
+                      {col}
+                    </span>
+                    <span className="text-slate-300 shrink-0">→</span>
                     <select
-                      className={inputCls + " text-xs py-1"}
+                      className={inputCls + " text-xs py-1 shrink-0 w-56"}
                       value={columnMapping[col] || ""}
                       onChange={(e) => setColumnMapping((m) => ({ ...m, [col]: e.target.value }))}
                     >
@@ -884,6 +976,7 @@ export default function SourceLoader({
               {busy ? <Spinner /> : <Plus className="w-4 h-4" />} Cargar fuente
             </button>
           )}
+          {mode !== "remap" && mode !== "grid" && renderSubmitProgress()}
         </div>
       )}
 
@@ -915,6 +1008,7 @@ export default function SourceLoader({
               {busy ? <Spinner /> : <Plus className="w-4 h-4" />}
           {editingSourceType ? `Guardar cambios (${gridRecordCount} registro(s))` : `Cargar ${gridRecordCount} registro(s)`}
             </button>
+            {renderSubmitProgress()}
           </div>
         </div>
       )}

@@ -217,7 +217,12 @@ export const regulatorySpecAPI = {
 };
 
 export const multiSourceAPI = {
-  ingestSource: (data: any) => api.post("/multi-source/sources", data),
+  ingestSource: (data: any, onUploadProgress?: (percent: number) => void) =>
+    api.post("/multi-source/sources", data, {
+      onUploadProgress: onUploadProgress
+        ? (evt) => onUploadProgress(evt.total ? Math.round((evt.loaded / evt.total) * 100) : 0)
+        : undefined,
+    }),
   matchPreview: (reportCode: string, period: string, matchFields: string[], records: any[], sourceType?: string) =>
     api.post(`/multi-source/sources/match-preview/${reportCode}/${period}`, { match_fields: matchFields, records, source_type: sourceType }),
   getStatsConfig: (reportCode: string) => api.get(`/multi-source/stats-config/${reportCode}`),
@@ -257,7 +262,10 @@ export const multiSourceAPI = {
   downloadExcel: (reportId: string) =>
     api.get(`/multi-source/download-excel/${reportId}`, { responseType: "blob" }),
   getHistory: (reportCode: string) => api.get(`/multi-source/history/${reportCode}`),
-  ingestFromFile: (reportCode: string, period: string, sourceType: string, sourceLabel: string, file: File, groupBy?: string[], sumFields?: string[]) => {
+  ingestFromFile: (
+    reportCode: string, period: string, sourceType: string, sourceLabel: string, file: File,
+    groupBy?: string[], sumFields?: string[], onUploadProgress?: (percent: number) => void
+  ) => {
     const form = new FormData();
     form.append("source_type", sourceType);
     if (sourceLabel) form.append("source_label", sourceLabel);
@@ -266,6 +274,9 @@ export const multiSourceAPI = {
     form.append("file", file);
     return api.post(`/multi-source/sources/upload/${reportCode}/${period}`, form, {
       headers: { "Content-Type": "multipart/form-data" },
+      onUploadProgress: onUploadProgress
+        ? (evt) => onUploadProgress(evt.total ? Math.round((evt.loaded / evt.total) * 100) : 0)
+        : undefined,
     });
   },
   ingestFromSql: (reportCode: string, period: string, data: { source_type: string; source_label?: string; connection_id: string; sql: string; group_by?: string[]; sum_fields?: string[] }) =>
