@@ -243,6 +243,19 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       if (nativeSearchLabel) nativeSearchLabel.style.display = "none";
       else if (nativeSearchInput) nativeSearchInput.style.display = "none";
 
+      // jspreadsheet dibuja la celda de filtro de cada columna vacia ("&nbsp;", sin icono) y
+      // solo abre el desplegable con DOBLE clic -- nada visible que indique que ahi hay un
+      // filtro, muy distinto al triangulo de Excel que se abre con un clic. Se le agrega el
+      // triangulo y se hace visible que es clickeable (el single-click real que lo abre se
+      // resuelve en el listener de "click" de mas abajo).
+      containerRef.current.querySelectorAll<HTMLElement>(".jss_column_filter").forEach((cell) => {
+        cell.textContent = "▾";
+        cell.title = "Filtrar";
+        cell.style.textAlign = "center";
+        cell.style.cursor = "pointer";
+        cell.style.color = "#94a3b8";
+      });
+
       return () => {
         if (containerRef.current) {
           try {
@@ -348,6 +361,31 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
       };
       window.addEventListener("contextmenu", handleContextMenu, true);
       return () => window.removeEventListener("contextmenu", handleContextMenu, true);
+    }, []);
+
+    useEffect(() => {
+      // jspreadsheet solo abre el desplegable de filtro con DOBLE clic sobre la celdita vacia
+      // (ver doubleClickControls en su bundle) -- en Excel el filtro se abre con un solo clic
+      // sobre el triangulo del encabezado. Se intercepta el primer clic sobre esa celda y se le
+      // reenvia como doble clic, que es lo que realmente dispara el desplegable de jspreadsheet.
+      const handleFilterClick = (e: MouseEvent) => {
+        const container = containerRef.current;
+        if (!container || !(e.target instanceof Element) || !container.contains(e.target)) return;
+        const filterCell = e.target.closest(".jss_column_filter");
+        if (!filterCell) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const rect = filterCell.getBoundingClientRect();
+        const dblClickEvent = new MouseEvent("dblclick", {
+          bubbles: true,
+          cancelable: true,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+        });
+        filterCell.dispatchEvent(dblClickEvent);
+      };
+      window.addEventListener("click", handleFilterClick, true);
+      return () => window.removeEventListener("click", handleFilterClick, true);
     }, []);
 
     useEffect(() => {
