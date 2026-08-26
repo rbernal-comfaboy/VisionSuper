@@ -77,8 +77,14 @@ export default function SourceLoader({
   const spreadsheetRef = React.useRef<SpreadsheetGridHandle>(null);
   const [gridInitialRows, setGridInitialRows] = useState<Record<string, any>[] | undefined>(undefined);
   // Cuando se abre el grid para editar una fuente ya cargada, "Cargar" debe reemplazar esos
-  // registros (borrarlos y volver a insertarlos) en vez de duplicarlos.
+  // registros (borrarlos y volver a insertarlos) en vez de duplicarlos. "Guardar avance"
+  // tambien activa este modo para el resto de la sesion (para no duplicar en el siguiente
+  // guardado), pero eso NO debe remontar la hoja -- por eso el key de SpreadsheetGrid usa
+  // gridInstanceKey (que solo cambia al abrir una fuente distinta), no editingSourceType
+  // directamente; de lo contrario, el primer "Guardar avance" de una fuente nueva cambiaria el
+  // key (null -> sourceType) y jspreadsheet se recrearia vacio, perdiendo lo ya escrito.
   const [editingSourceType, setEditingSourceType] = useState<string | null>(null);
+  const [gridInstanceKey, setGridInstanceKey] = useState<string>("new");
   const [loadingSourceRecords, setLoadingSourceRecords] = useState(false);
   // Fuente grande abierta en la vista virtualizada (AG Grid) en vez de SpreadsheetGrid.
   const [largeSource, setLargeSource] = useState<{ sourceType: string; sourceLabel: string; totalCount: number } | null>(null);
@@ -134,6 +140,7 @@ export default function SourceLoader({
     setGridFullScreen(false);
     setGridInitialRows(undefined);
     setEditingSourceType(null);
+    setGridInstanceKey("new");
   };
 
   const openGridEdit = async (sourceTypeToEdit: string, sourceLabelToEdit: string) => {
@@ -156,6 +163,7 @@ export default function SourceLoader({
       setSourceLabel(sourceLabelToEdit || "");
       setGridInitialRows(res.data || []);
       setEditingSourceType(sourceTypeToEdit);
+      setGridInstanceKey(sourceTypeToEdit);
     } catch (e: any) {
       pushToast("err", e?.response?.data?.detail || "Error cargando los registros de la fuente");
     } finally {
@@ -211,7 +219,13 @@ export default function SourceLoader({
     }
   };
 
-  const handleSubmitGrid = async () => {
+  // closeAfter=true: "Cargar"/"Guardar cambios" -- termina y cierra el editor.
+  // closeAfter=false: "Guardar" -- guarda el avance sin salir, para poder seguir
+  // diligenciando la hoja (ej. en una sesion larga de captura manual) sin perder lo ya escrito
+  // si el navegador se cierra o falla. Cada guardado de avance reemplaza el guardado anterior
+  // de esta misma fuente (no lo duplica): despues del primer guardado, "editingSourceType" queda
+  // fijo en este source_type, igual que el flujo de "Ver/editar".
+  const persistGrid = async (closeAfter: boolean) => {
     if (!sourceType.trim()) {
       pushToast("err", "Indica un tipo de fuente (ej. CAPTURA_MANUAL)");
       return;
@@ -223,23 +237,34 @@ export default function SourceLoader({
     }
     setBusy(true);
     try {
-      // Si se abrio el grid desde "Ver/editar" de una fuente ya cargada, se reemplazan sus
-      // registros (se borran los anteriores) en vez de duplicarlos al volver a cargar.
+      // Si se abrio el grid desde "Ver/editar" de una fuente ya cargada (o ya se guardo un
+      // avance antes en esta misma sesion), se reemplazan sus registros (se borran los
+      // anteriores) en vez de duplicarlos.
       if (editingSourceType && editingSourceType === sourceType) {
         await multiSourceAPI.deleteSource(reportCode, period, editingSourceType);
       }
       const res = await multiSourceAPI.ingestSource({
         report_code: reportCode, period, source_type: sourceType, source_label: sourceLabel || null, records,
       });
-      pushToast("ok", `${res.data.inserted} registro(s) cargados desde '${sourceType}'`);
-      reset();
+      pushToast(
+        "ok",
+        closeAfter ? `${res.data.inserted} registro(s) cargados desde '${sourceType}'` : `Avance guardado: ${res.data.inserted} registro(s)`
+      );
+      if (closeAfter) {
+        reset();
+      } else {
+        setEditingSourceType(sourceType);
+      }
       onIngested();
     } catch (e: any) {
-      pushToast("err", e?.response?.data?.detail || "Error cargando los registros");
+      pushToast("err", e?.response?.data?.detail || "Error guardando los registros");
     } finally {
       setBusy(false);
     }
   };
+
+  const handleSubmitGrid = () => persistGrid(true);
+  const handleSaveProgress = () => persistGrid(false);
 
   const mappedTargetFields = Array.from(new Set(Object.values(columnMapping).filter(Boolean))) as string[];
 
@@ -471,6 +496,14 @@ export default function SourceLoader({
         </p>
         <div className="flex gap-2 shrink-0 ml-2">
           <button
+            onClick={handleSaveProgress}
+            disabled={busy}
+            title="Guarda lo escrito hasta ahora sin cerrar la hoja, para no perderlo"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 text-white rounded-lg text-xs font-medium hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
+          >
+            {busy ? <Spinner /> : <Save className="w-3.5 h-3.5" />} Guardar avance
+          </button>
+          <button
             onClick={handleValidateGrid}
             disabled={validating}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-medium hover:bg-emerald-700 disabled:opacity-50 whitespace-nowrap"
@@ -488,7 +521,7 @@ export default function SourceLoader({
       </div>
       <div className={fullscreen ? "flex-1 min-h-0" : ""}>
         <SpreadsheetGrid
-          key={editingSourceType || "new"}
+          key={gridInstanceKey}
           ref={spreadsheetRef}
           columnConfigs={gridColumnConfigs}
           initialRows={gridInitialRows}
@@ -518,17 +551,6 @@ export default function SourceLoader({
             </div>
           )}
         </div>
-      )}
-
-      {!fullscreen && (
-        <button
-          onClick={handleSubmitGrid}
-          disabled={busy}
-          className="w-full mt-3 flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
-        >
-          {busy ? <Spinner /> : <Plus className="w-4 h-4" />}
-          {editingSourceType ? `Guardar cambios (${gridRecordCount} registro(s))` : `Cargar ${gridRecordCount} registro(s)`}
-        </button>
       )}
     </div>
   );
@@ -661,7 +683,25 @@ export default function SourceLoader({
             </Field>
           )}
 
-          {mode === "grid" && !gridFullScreen && renderGridEditor(false)}
+          {mode === "grid" && !gridFullScreen && (
+            <div className="mt-2">
+              {editingSourceType && (
+                <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5 mb-3">
+                  Editando los registros ya cargados de <strong>{sourceLabel || editingSourceType}</strong>. Al
+                  guardar, se reemplazan los registros anteriores de esta fuente por los que queden en la hoja.
+                </p>
+              )}
+              <button
+                onClick={() => setGridFullScreen(true)}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
+              >
+                <Maximize2 className="w-4 h-4" /> Agregar informacion
+              </button>
+              {gridRecordCount > 0 && (
+                <p className="text-xs text-slate-400 mt-2 text-center">{gridRecordCount} fila(s) guardada(s) hasta ahora</p>
+              )}
+            </div>
+          )}
           {mode === "grid" && gridFullScreen && (
             <div className="flex items-center justify-between bg-slate-50 border border-dashed border-slate-300 rounded-lg px-4 py-3">
               <span className="text-sm text-slate-500">El editor esta abierto en pantalla completa.</span>
