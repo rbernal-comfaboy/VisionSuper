@@ -147,6 +147,11 @@ export default function LargeSourceGrid({
           pocos pixeles y no renderiza filas, aunque el datasource si haya respondido. */}
       <div className="ag-theme-alpine rounded-lg border border-slate-200" style={{ height: "calc(100vh - 120px)" }}>
         <AgGridReact
+          // AG Grid v33+ trae una "Theming API" nueva que por defecto ignora el tema CSS
+          // clasico (ag-theme-alpine.css) que se esta importando aqui -- sin esto, la grilla
+          // se veia sin estilos (filas enormes, sin lineas, tipografia de navegador). "legacy"
+          // reactiva el modo de temas via clase CSS.
+          theme="legacy"
           columnDefs={columnDefs}
           defaultColDef={defaultColDef}
           rowModelType="infinite"

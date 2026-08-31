@@ -292,6 +292,10 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
 
       <div className="ag-theme-alpine w-full flex-1 rounded-lg shadow-sm border border-slate-200" style={{ height }} onPaste={handlePaste}>
         <AgGridReact
+          // AG Grid v33+ ignora por defecto el tema CSS clasico (ag-theme-alpine.css) a favor
+          // de su nueva Theming API -- sin esto la grilla se ve sin estilos (filas enormes,
+          // sin lineas). "legacy" reactiva el modo de temas via clase CSS.
+          theme="legacy"
           rowData={rowData}
           columnDefs={processedColumnDefs}
           defaultColDef={defaultColDef}
