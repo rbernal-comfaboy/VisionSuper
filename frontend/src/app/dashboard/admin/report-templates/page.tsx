@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { FileText, Plus, Pencil, Trash2, X } from "lucide-react";
+import { FileText, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight } from "lucide-react";
 import { templateReportsAPI, workflowDefinitionsAPI, regulatorySpecAPI } from "@/lib/api";
+import { DataSourcesPanel } from "@/components/report-sources/DataSourcesPanel";
 import { Field, inputCls, Spinner, ErrorBanner, ConfirmDialog, ToastStack, type Toast } from "@/components/connector-ui";
 
 const PERIODICITIES = ["mensual", "trimestral", "semestral", "anual"];
@@ -139,6 +140,7 @@ export default function ReportTemplatesPage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   const [toDelete, setToDelete] = useState<any | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
 
@@ -226,28 +228,43 @@ export default function ReportTemplatesPage() {
             </thead>
             <tbody>
               {templates.map((t) => (
-                <tr key={t.id} className="border-t border-slate-100">
-                  <td className="px-4 py-2 font-medium text-slate-700 flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-slate-400" /> {t.code}
-                  </td>
-                  <td className="px-4 py-2 text-slate-600">{t.name}</td>
-                  <td className="px-4 py-2 text-slate-500">{t.periodicity}</td>
-                  <td className="px-4 py-2 text-slate-500">{t.regulatory_report_code || "-"}</td>
-                  <td className="px-4 py-2 text-slate-500">{t.workflow_name || "por defecto"}</td>
-                  <td className="px-4 py-2">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${t.is_active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
-                      {t.is_active ? "Activa" : "Inactiva"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    <button onClick={() => { setEditing(t); setShowForm(true); }} className="text-slate-400 hover:text-indigo-600 mr-2">
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => setToDelete(t)} className="text-slate-400 hover:text-red-600">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
+                <React.Fragment key={t.id}>
+                  <tr className="border-t border-slate-100">
+                    <td className="px-4 py-2 font-medium text-slate-700">
+                      <button
+                        onClick={() => setExpanded(expanded === t.code ? null : t.code)}
+                        className="flex items-center gap-2 hover:text-indigo-600"
+                      >
+                        {expanded === t.code ? <ChevronDown className="w-3.5 h-3.5 text-slate-400" /> : <ChevronRight className="w-3.5 h-3.5 text-slate-400" />}
+                        <FileText className="w-4 h-4 text-slate-400" /> {t.code}
+                      </button>
+                    </td>
+                    <td className="px-4 py-2 text-slate-600">{t.name}</td>
+                    <td className="px-4 py-2 text-slate-500">{t.periodicity}</td>
+                    <td className="px-4 py-2 text-slate-500">{t.regulatory_report_code || "-"}</td>
+                    <td className="px-4 py-2 text-slate-500">{t.workflow_name || "por defecto"}</td>
+                    <td className="px-4 py-2">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${t.is_active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                        {t.is_active ? "Activa" : "Inactiva"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      <button onClick={() => { setEditing(t); setShowForm(true); }} className="text-slate-400 hover:text-indigo-600 mr-2">
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => setToDelete(t)} className="text-slate-400 hover:text-red-600">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                  {expanded === t.code && (
+                    <tr>
+                      <td colSpan={7} className="p-0">
+                        <DataSourcesPanel reportCode={t.code} pushToast={pushToast} />
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
               ))}
             </tbody>
           </table>

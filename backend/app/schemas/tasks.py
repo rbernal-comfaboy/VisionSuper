@@ -20,6 +20,9 @@ class TaskItem(BaseModel):
     signing_status: Optional[str] = None
     workflow_name: Optional[str] = None
     available_actions: List[TaskAction]
+    assigned_to_id: Optional[str] = None
+    assigned_to_name: Optional[str] = None
+    is_mine: bool = False
 
 
 class TaskListResponse(BaseModel):

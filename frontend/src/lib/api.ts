@@ -7,6 +7,21 @@ const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+// El JWT ya trae el rol en el claim "role" (ver auth.py login) -- se decodifica en el cliente
+// para poder mostrar/ocultar acciones segun permiso sin pegarle al backend solo para eso. El
+// backend sigue siendo quien realmente lo exige (esto es solo para la UI).
+export function getCurrentUserRole(): string | null {
+  if (typeof window === "undefined") return null;
+  const token = localStorage.getItem("vs_token");
+  if (!token) return null;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return payload.role || null;
+  } catch {
+    return null;
+  }
+}
+
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
     const token = localStorage.getItem("vs_token");
@@ -47,6 +62,9 @@ export const reportsAPI = {
   create: (data: any) => api.post("/reports/", data),
   submit: (id: string) => api.post(`/reports/${id}/submit`),
   unlock: (id: string) => api.post(`/reports/${id}/unlock`),
+  overview: (status?: string) => api.get("/reports/overview", { params: { status_filter: status || undefined } }),
+  summary: () => api.get("/reports/summary"),
+  detail: (id: string, limit = 500) => api.get(`/reports/${id}/detail`, { params: { limit } }),
 };
 
 export const ingestionAPI = {
@@ -144,6 +162,8 @@ export const taskAPI = {
     api.post(`/tasks/${reportId}/transition`, null, {
       params: { target_state: targetState, observations },
     }),
+  assign: (reportId: string, assignedToId: string | null) =>
+    api.post(`/tasks/${reportId}/assign`, null, { params: { assigned_to_id: assignedToId } }),
 };
 
 export const notificationAPI = {
@@ -154,6 +174,10 @@ export const notificationAPI = {
   test: (type: string, data: any) => api.post(`/notifications/test/${type}`, data),
   logs: (limit = 50, offset = 0) =>
     api.get(`/notifications/logs?limit=${limit}&offset=${offset}`),
+  mine: (limit = 30) => api.get(`/notifications/mine?limit=${limit}`),
+  unreadCount: () => api.get("/notifications/mine/unread-count"),
+  markRead: (id: string) => api.post(`/notifications/mine/${id}/read`),
+  markAllRead: () => api.post("/notifications/mine/read-all"),
 };
 
 export const dataAssistantAPI = {
@@ -214,6 +238,50 @@ export const regulatorySpecAPI = {
   deleteField: (reportCode: string, fieldName: string) =>
     api.delete(`/regulatory-spec/${reportCode}/fields/${fieldName}`),
   deleteStructure: (reportCode: string) => api.delete(`/regulatory-spec/${reportCode}`),
+  importBundledXsd: () => api.post("/regulatory-spec/import-xsd/bundled"),
+  importXsdFile: (file: File, code?: string) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    if (code) fd.append("code", code);
+    return api.post("/regulatory-spec/import-xsd", fd, { headers: { "Content-Type": "multipart/form-data" } });
+  },
+  loadPdfProposals: () => api.post("/regulatory-spec/pdf-proposals/load"),
+  loadScheduleProposals: () => api.post("/regulatory-spec/schedule-proposals/load"),
+  applyVerifiedSchedules: () => api.post("/regulatory-spec/schedule-proposals/apply-verified"),
+  reviewSummary: () => api.get("/regulatory-spec/review/summary"),
+  proposals: (reportCode: string) => api.get(`/regulatory-spec/${reportCode}/proposals`),
+  resolveProposals: (reportCode: string, action: "apply" | "reject", ids: string[] | null, overrides?: any) =>
+    api.post(`/regulatory-spec/${reportCode}/proposals/${action}`, { ids, overrides }),
+  updateMeta: (reportCode: string, data: any) => api.put(`/regulatory-spec/${reportCode}/meta`, data),
+};
+
+export const dataSourcesAPI = {
+  list: () => api.get("/data-sources/"),
+  get: (id: string) => api.get(`/data-sources/${id}`),
+  create: (data: { name: string; description?: string; connection_id: string; query_sql: string; fields?: any[] }) =>
+    api.post("/data-sources/", data),
+  update: (id: string, data: any) => api.put(`/data-sources/${id}`, data),
+  remove: (id: string) => api.delete(`/data-sources/${id}`),
+  previewQuery: (connectionId: string, querySql: string, period?: string, periodicity?: string) =>
+    api.post("/data-sources/preview", { connection_id: connectionId, query_sql: querySql, period, periodicity }),
+  records: (id: string, period?: string, periodicity?: string) =>
+    api.post(`/data-sources/${id}/records`, null, { params: { period, periodicity }, timeout: 600000 }),
+  preview: (id: string, period?: string, periodicity?: string) =>
+    api.post(`/data-sources/${id}/preview`, null, { params: { period, periodicity } }),
+  lineage: (reportCode: string, period: string) => api.get(`/data-sources/lineage/${reportCode}/${period}`),
+};
+
+export const complianceAPI = {
+  syncTemplates: () => api.post("/compliance/templates/sync"),
+  calendar: (year: number, month: number) => api.get("/compliance/calendar", { params: { year, month } }),
+  signatures: (reportId: string) => api.get(`/compliance/signatures/${reportId}`),
+  sign: (reportId: string, signerTitle: string) => api.post(`/compliance/signatures/${reportId}`, { signer_title: signerTitle }),
+  uploadPdf: (reportCode: string, period: string, file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return api.post(`/compliance/pdf/${reportCode}/${period}`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+  },
+  downloadPdf: (reportId: string) => api.get(`/compliance/pdf/${reportId}`, { responseType: "blob" }),
 };
 
 export const multiSourceAPI = {
@@ -245,10 +313,30 @@ export const multiSourceAPI = {
     }),
   updateSourceRecords: (reportCode: string, period: string, sourceType: string, updates: { id: string; record_data: Record<string, any> }[]) =>
     api.patch(`/multi-source/sources/${reportCode}/${period}/${sourceType}/records`, { updates }),
+  getAllRecordsPage: (reportCode: string, period: string, offset: number, limit = 1000) =>
+    api.get(`/multi-source/records-page/${reportCode}/${period}`, { params: { offset, limit } }),
+  updateAnyRecords: (reportCode: string, period: string, updates: { id: string; record_data: Record<string, any> }[]) =>
+    api.patch(`/multi-source/records/${reportCode}/${period}`, { updates }),
   getCompleteness: (reportCode: string, period: string) =>
     api.get(`/multi-source/completeness/${reportCode}/${period}`),
   consolidate: (reportCode: string, period: string, keyFields: string[], priorityRules?: any) =>
     api.post(`/multi-source/consolidate/${reportCode}/${period}`, { key_fields: keyFields, priority_rules: priorityRules }),
+  previewValidation: (reportCode: string, period: string, keyFields: string[]) =>
+    api.post(`/multi-source/preview-validation/${reportCode}/${period}`, { key_fields: keyFields }),
+  getDependencies: (reportCode: string, period: string) =>
+    api.get(`/multi-source/dependencies/${reportCode}/${period}`),
+  listDataSources: (reportCode: string) =>
+    api.get(`/multi-source/data-sources/${reportCode}`),
+  createDataSource: (data: { report_code: string; data_source_id?: string; connection_id?: string; label?: string; source_type?: string; sql_template?: string; group_by?: string[]; sum_fields?: string[] }) =>
+    api.post(`/multi-source/data-sources`, data),
+  updateDataSource: (id: string, data: Partial<{ data_source_id: string; label: string; connection_id: string; source_type: string; sql_template: string; group_by: string[]; sum_fields: string[]; is_active: boolean }>) =>
+    api.put(`/multi-source/data-sources/${id}`, data),
+  deleteDataSource: (id: string) =>
+    api.delete(`/multi-source/data-sources/${id}`),
+  runDataSources: (reportCode: string, period: string, onlyMissing = false) =>
+    api.post(`/multi-source/data-sources/run/${reportCode}/${period}`, null, { params: { only_missing: onlyMissing } }),
+  downloadTemplateExcel: (reportCode: string) =>
+    api.get(`/multi-source/template-excel/${reportCode}`, { responseType: "blob" }),
   getConsolidated: (reportCode: string, period: string) =>
     api.get(`/multi-source/consolidated/${reportCode}/${period}`),
   ingestFromEtl: (reportCode: string, period: string, data: any) =>
@@ -301,6 +389,8 @@ export const multiSourceAPI = {
     api.get(`/multi-source/column-mapping/${reportCode}/${sourceType}`),
   setColumnMapping: (reportCode: string, sourceType: string, mapping: Record<string, string | null>) =>
     api.put(`/multi-source/column-mapping/${reportCode}/${sourceType}`, { mapping }),
+  autoRemapSource: (reportCode: string, period: string, sourceType: string) =>
+    api.post(`/multi-source/sources/auto-remap/${reportCode}/${period}/${encodeURIComponent(sourceType)}`),
   remapSource: (reportCode: string, period: string, sourceType: string, mapping: Record<string, string | null>) =>
     api.post(`/multi-source/sources/remap/${reportCode}/${period}/${sourceType}`, { mapping }),
   deleteSource: (reportCode: string, period: string, sourceType: string) =>
@@ -325,6 +415,16 @@ export const homologationAPI = {
   create: (data: any) => api.post("/homologation/", data),
   update: (id: string, data: any) => api.put(`/homologation/${id}`, data),
   delete: (id: string) => api.delete(`/homologation/${id}`),
+  // Eje 5 -- tablas de referencia/dominio de la Circular 08 SSF
+  referenceTables: () => api.get("/homologation/reference-tables"),
+  createReferenceTable: (data: any) => api.post("/homologation/reference-tables", data),
+  updateReferenceTable: (category: string, data: any) =>
+    api.put(`/homologation/reference-tables/${encodeURIComponent(category)}`, data),
+  duplicates: () => api.get("/homologation/reference-tables/duplicates"),
+  bulkCreate: (category: string, items: { source_code: string; target_code: string; description?: string }[]) =>
+    api.post(`/homologation/${encodeURIComponent(category)}/bulk`, { items }),
+  exportCsv: (category: string) =>
+    api.get(`/homologation/${encodeURIComponent(category)}/export-csv`, { responseType: "blob" }),
 };
 
 export default api;

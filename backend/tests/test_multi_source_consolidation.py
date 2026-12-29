@@ -41,7 +41,8 @@ async def test_multi_source_merge_completes_a_record(db_session, unique_suffix):
             records=[{
                 "tipo_identificacion": "7", "numero_identificacion": "900000001",
                 "actividad_economica_principal": "6201", "situacion_ley_1429": "2",
-                "situacion_ley_590": "2", "aporte_total_mensual": "100000",
+                "situacion_ley_590": "2", "progresividad_ley_1429": "6", "progresividad_ley_590": "6",
+                "aporte_total_mensual": "100000",
                 "intereses_mora": "0", "valor_reintegros": "0",
             }],
         )
@@ -105,7 +106,8 @@ async def test_afiliado_referencing_known_empresa_is_accepted(db_session, unique
                 "tipo_identificacion": "7", "numero_identificacion": "900111111",
                 "nombre": "EMPRESA PADRE SAS", "tipo_sector": "2", "estado_vinculacion": "1",
                 "actividad_economica_principal": "6201", "situacion_ley_1429": "2",
-                "situacion_ley_590": "2", "aporte_total_mensual": "500000",
+                "situacion_ley_590": "2", "progresividad_ley_1429": "6", "progresividad_ley_590": "6",
+                "aporte_total_mensual": "500000",
                 "intereses_mora": "0", "valor_reintegros": "0",
             }],
         )

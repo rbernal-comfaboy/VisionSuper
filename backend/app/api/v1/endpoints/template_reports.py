@@ -33,6 +33,7 @@ async def _serialize(session: AsyncSession, template: TemplateReport) -> dict:
         "workflow_id": template.workflow_id,
         "workflow_name": workflow_name,
         "regulatory_report_code": schema.get("report_code"),
+        "schema_json": schema,
         "is_active": template.is_active,
         "created_at": template.created_at,
         "updated_at": template.updated_at,

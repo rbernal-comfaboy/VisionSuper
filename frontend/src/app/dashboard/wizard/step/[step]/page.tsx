@@ -7,12 +7,13 @@ import { useWizard } from "@/components/wizard/WizardContext";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, AlertCircle,
   Loader2, Send, Upload, FileText,
-  ShieldCheck, Settings, BarChart3,
+  ShieldCheck, Settings, BarChart3, FileSpreadsheet,
 } from "lucide-react";
-import { columnConfigAPI, regulatorySpecAPI, multiSourceAPI } from "@/lib/api";
+import { columnConfigAPI, regulatorySpecAPI, multiSourceAPI, getCurrentUserRole } from "@/lib/api";
 import SigningPanel from "@/components/signing/SigningPanel";
 import SourceLoader from "@/components/multi-source/SourceLoader";
 import LiveStats from "@/components/multi-source/LiveStats";
+import AllSourcesGrid from "@/components/multi-source/AllSourcesGrid";
 import type { ColumnValidation } from "@/types/column-config";
 
 const FALLBACK_CONFIGS: ColumnValidation[] = [
@@ -47,8 +48,15 @@ export default function WizardStepPage() {
   const reportCode = state.template_code;
   const period = `${state.anio}-${state.periodo}`;
 
+  // Permisos reflejados en UI (el backend es quien realmente los exige en cada transicion/
+  // endpoint -- esto solo evita que el usuario intente algo que de todos modos va a rechazarse).
+  const userRole = React.useMemo(() => getCurrentUserRole(), []);
+  const canSubmitToReview = userRole === "OPERADOR_AREA" || userRole === "ADMIN";
+  const isEditableState = state.status === "BORRADOR" || state.status === "DEVUELTO";
+
   const [msSources, setMsSources] = useState<any>(null);
   const [msCompleteness, setMsCompleteness] = useState<any>(null);
+  const [showAllSourcesGrid, setShowAllSourcesGrid] = useState(false);
   const [msKeyFields, setMsKeyFields] = useState<string[]>([]);
   const [msConsolidating, setMsConsolidating] = useState(false);
   const [msCompletionSummary, setMsCompletionSummary] = useState<any>(null);
@@ -56,6 +64,34 @@ export default function WizardStepPage() {
   const [msControlTotal, setMsControlTotal] = useState("1000000");
   const [msReconciling, setMsReconciling] = useState(false);
   const [msReconcileResult, setMsReconcileResult] = useState<any>(null);
+  const [dependencies, setDependencies] = useState<any[] | null>(null);
+  const [autoSourcesResult, setAutoSourcesResult] = useState<any>(null);
+  const [autoSourcesRunning, setAutoSourcesRunning] = useState(false);
+  const autoSourcesRanFor = React.useRef<string | null>(null);
+
+  useEffect(() => {
+    if (stepNum !== 1 || !reportCode || !period) return;
+    multiSourceAPI.getDependencies(reportCode, period)
+      .then((res) => setDependencies(res.data.dependencies || []))
+      .catch(() => setDependencies(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepNum, reportCode, period]);
+
+  useEffect(() => {
+    // Al llegar al paso 1 con un reporte+periodo elegidos, se ejecutan solas las fuentes de
+    // datos ya configuradas para ese reporte (si alguien configuro alguna en Admin > Plantillas
+    // de Reporte) -- una sola vez por periodo, para no reconsultar cada vez que se repinta el
+    // paso 1 (ej. al volver atras desde el paso 2).
+    if (stepNum !== 1 || !reportCode || !period) return;
+    const key = `${reportCode}|${period}`;
+    if (autoSourcesRanFor.current === key) return;
+    autoSourcesRanFor.current = key;
+    setAutoSourcesRunning(true);
+    multiSourceAPI.runDataSources(reportCode, period, true)
+      .then((res) => setAutoSourcesResult(res.data))
+      .catch(() => setAutoSourcesResult(null))
+      .finally(() => setAutoSourcesRunning(false));
+  }, [stepNum, reportCode, period]);
 
   const refreshMsStatus = async () => {
     if (!reportCode || !period) return;
@@ -131,6 +167,17 @@ export default function WizardStepPage() {
         setError("Debe cargar al menos una fuente de datos antes de continuar");
         return;
       }
+      if (msCompleteness?.unmapped_sources?.length) {
+        setError(`Hay fuentes sin mapear: ${msCompleteness.unmapped_sources.join(", ")}. Mapealas antes de continuar.`);
+        return;
+      }
+      if (msCompleteness?.required_fields_incomplete?.length) {
+        const labels = msCompleteness.fields
+          .filter((f: any) => msCompleteness.required_fields_incomplete.includes(f.field_name))
+          .map((f: any) => f.field_label);
+        setError(`Campos obligatorios incompletos: ${labels.join(", ")}`);
+        return;
+      }
     }
     if (stepNum === 4) {
       if (!state.consolidated) {
@@ -151,6 +198,21 @@ export default function WizardStepPage() {
       setError(e?.message || "Error al guardar paso");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const [remappingSource, setRemappingSource] = useState<string | null>(null);
+  const handleAutoRemap = async (sourceType: string) => {
+    setRemappingSource(sourceType);
+    setError(null);
+    try {
+      const res = await multiSourceAPI.autoRemapSource(reportCode, period, sourceType);
+      setSuccessMsg(`Fuente '${sourceType}' mapeada: ${res.data.mapped_columns} columna(s), ${res.data.remapped} registro(s)`);
+      await refreshMsStatus();
+    } catch (e: any) {
+      setError(e?.response?.data?.detail || "No se pudo mapear la fuente automaticamente");
+    } finally {
+      setRemappingSource(null);
     }
   };
 
@@ -210,8 +272,8 @@ export default function WizardStepPage() {
       await finishWizard();
       setSuccessMsg("Reporte enviado a aprobacion correctamente");
       setTimeout(() => router.push("/dashboard/reports"), 2000);
-    } catch {
-      setError("Error al enviar a aprobacion");
+    } catch (e: any) {
+      setError(e?.response?.data?.detail || "Error al enviar a aprobacion");
     } finally {
       setLoading(false);
     }
@@ -267,6 +329,71 @@ export default function WizardStepPage() {
               <div><span className="text-xs text-slate-500">Periodo</span><p className="font-medium text-slate-900">{state.anio}-{state.periodo}</p></div>
               <div><span className="text-xs text-slate-500">Estado</span><p className="font-medium text-slate-900">{state.status}</p></div>
             </div>
+
+            {autoSourcesRunning && (
+              <div className="flex items-center gap-2 text-sm text-slate-500 bg-slate-50 rounded-xl p-3">
+                <Loader2 className="w-4 h-4 animate-spin" /> Consultando fuentes de datos configuradas para este periodo...
+              </div>
+            )}
+            {!autoSourcesRunning && autoSourcesResult && autoSourcesResult.sources_run > 0 && (
+              <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
+                <p className="text-sm font-semibold text-indigo-800 mb-2">
+                  Fuentes de datos automaticas ({autoSourcesResult.sources_run})
+                </p>
+                <div className="space-y-1">
+                  {autoSourcesResult.results.map((r: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between text-sm">
+                      <span className="text-indigo-700">{r.label}</span>
+                      {r.ok && r.skipped ? (
+                        <span className="flex items-center gap-1 text-slate-500 font-medium">
+                          <CheckCircle2 className="w-4 h-4" /> Ya cargada para este periodo
+                        </span>
+                      ) : r.ok ? (
+                        <span className="flex items-center gap-1 text-emerald-700 font-medium">
+                          <CheckCircle2 className="w-4 h-4" /> {r.inserted} registro(s) traidos
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1 text-red-700 font-medium" title={r.error}>
+                          <AlertCircle className="w-4 h-4" /> Error: {r.error}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {dependencies && dependencies.length > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                <p className="text-sm font-semibold text-amber-800 mb-2">
+                  Este reporte depende de otros ya consolidados
+                </p>
+                <div className="space-y-1.5">
+                  {dependencies.map((d) => (
+                    <div key={d.report_code} className="flex items-center justify-between text-sm">
+                      <span className="text-amber-700">
+                        {d.report_code} ({d.label}) — para cruzar {d.label}
+                      </span>
+                      {d.is_consolidated ? (
+                        <span className="flex items-center gap-1 text-emerald-700 font-medium">
+                          <CheckCircle2 className="w-4 h-4" /> Consolidado ({d.consolidated_records} registros)
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1 text-red-700 font-medium">
+                          <AlertCircle className="w-4 h-4" /> Sin consolidar para {period} todavia
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {dependencies.some((d) => !d.is_consolidated) && (
+                  <p className="text-xs text-amber-600 mt-2">
+                    Si avanzas sin consolidar estos reportes primero, el cruce de integridad referencial
+                    rechazara los registros que no coincidan al validar.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -275,8 +402,8 @@ export default function WizardStepPage() {
           <div className="space-y-4">
             <div className="flex justify-between">
               <p className="text-sm text-slate-600">{columnConfigs.length} columnas configuradas</p>
-              <Link href="/dashboard/admin/column-config" className="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
-                Ir a Configuracion
+              <Link href="/dashboard/admin/regulatory-catalog" className="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
+                Ir al Catalogo Regulatorio
               </Link>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -305,27 +432,83 @@ export default function WizardStepPage() {
         {/* PASO 3: Carga de Datos (motor multi-fuente, igual que Consolidacion) */}
         {stepNum === 3 && (
           <div className="space-y-5">
-            <SourceLoader
-              reportCode={reportCode}
-              period={period}
-              sources={msSources}
-              fields={columnConfigs.map((c) => ({
-                field_name: c.field,
-                field_label: c.header_name,
-                is_required: c.required,
-                data_type: c.data_type === "decimal" ? "NUMERICO" : c.data_type === "date" ? "FECHA" : "ALFANUMERICO",
-                max_length: c.validation?.params?.max_length ?? null,
-              }))}
-              onIngested={refreshMsStatus}
-              pushToast={(kind, text) => (kind === "ok" ? setSuccessMsg(text) : setError(text))}
-            />
+            {!isEditableState && (
+              <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 rounded-xl p-3 text-sm text-slate-600">
+                <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0" />
+                Este reporte ya esta en estado <strong className="mx-1">{state.status}</strong> y fue enviado a flujo de aprobacion --
+                los datos de origen quedan de solo lectura hasta que se devuelva o un administrador lo reabra.
+              </div>
+            )}
+            {isEditableState && (
+              <SourceLoader
+                reportCode={reportCode}
+                period={period}
+                sources={msSources}
+                fields={columnConfigs.map((c) => ({
+                  field_name: c.field,
+                  field_label: c.header_name,
+                  is_required: c.required,
+                  data_type: c.data_type === "decimal" ? "NUMERICO" : c.data_type === "date" ? "FECHA" : "ALFANUMERICO",
+                  max_length: c.validation?.params?.max_length ?? null,
+                }))}
+                onIngested={refreshMsStatus}
+                pushToast={(kind, text) => (kind === "ok" ? setSuccessMsg(text) : setError(text))}
+              />
+            )}
+
+            {msCompleteness?.sources?.filter((src: any) => src.unmapped).map((src: any) => (
+              <div key={src.source_type} className="flex items-start justify-between gap-3 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                <div className="text-xs text-amber-800">
+                  <p className="font-semibold">
+                    La fuente &quot;{src.source_type}&quot; ({src.records.toLocaleString("es-CO")} registros) no esta mapeada a los campos del reporte
+                  </p>
+                  <p className="mt-0.5">
+                    Se cargo con sus encabezados originales ({src.unmapped_columns.slice(0, 4).join(", ")}
+                    {src.unmapped_columns.length > 4 ? "..." : ""}), por eso la completitud aparece en 0%.
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleAutoRemap(src.source_type)}
+                  disabled={remappingSource === src.source_type}
+                  className="shrink-0 px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs font-medium hover:bg-amber-700 disabled:opacity-50"
+                >
+                  {remappingSource === src.source_type ? "Mapeando..." : "Mapear ahora"}
+                </button>
+              </div>
+            ))}
 
             {msCompleteness && (
               <div className="pt-4 border-t border-slate-100">
-                <p className="text-xs font-semibold text-slate-500 uppercase mb-2">Completitud por campo</p>
+                {(() => {
+                  const missing = msCompleteness.fields.filter((f: any) => f.is_required && f.coverage_pct < 100);
+                  if (missing.length === 0) return null;
+                  return (
+                    <div className="mb-3 flex items-center justify-between gap-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                      <p className="text-xs text-amber-800">
+                        Faltan datos en {missing.length} campo(s) requerido(s): {missing.slice(0, 4).map((f: any) => f.field_label).join(", ")}
+                        {missing.length > 4 ? "..." : ""}. Completa cargando el Excel con la plantilla del reporte.
+                      </p>
+                    </div>
+                  );
+                })()}
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs font-semibold text-slate-500 uppercase">Completitud por campo</p>
+                  <button
+                    onClick={() => setShowAllSourcesGrid(true)}
+                    disabled={!msSources?.total_raw_records}
+                    title="Ver y editar los registros de todas las fuentes en una hoja"
+                    className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" /> Ver
+                  </button>
+                </div>
                 <div className="max-h-56 overflow-y-auto space-y-1">
                   {msCompleteness.fields.map((f: any) => (
-                    <div key={f.field_name} className="flex items-center gap-2 text-xs">
+                    <div
+                      key={f.field_name}
+                      className="flex items-center gap-2 text-xs"
+                      title={Object.entries(f.by_source || {}).map(([k, v]) => `${k}: ${v}`).join(" | ")}
+                    >
                       <span className={`w-44 truncate ${f.is_required ? "font-semibold text-slate-700" : "text-slate-500"}`}>{f.field_label}</span>
                       <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
                         <div
@@ -346,6 +529,17 @@ export default function WizardStepPage() {
               fields={columnConfigs.map((c) => ({ field_name: c.field, field_label: c.header_name }))}
               refreshToken={msSources?.total_raw_records}
             />
+
+            {showAllSourcesGrid && msSources && (
+              <AllSourcesGrid
+                reportCode={reportCode}
+                period={period}
+                totalCount={msSources.total_raw_records}
+                columnConfigs={columnConfigs}
+                onClose={() => setShowAllSourcesGrid(false)}
+                pushToast={(kind, text) => (kind === "ok" ? setSuccessMsg(text) : setError(text))}
+              />
+            )}
           </div>
         )}
 
@@ -514,11 +708,17 @@ export default function WizardStepPage() {
                 placeholder="Notas para el revisor..." />
             </div>
 
-            <button onClick={handleFinish} disabled={loading}
-              className="w-full flex items-center justify-center gap-2 px-6 py-4 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50">
-              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
-              {loading ? "Enviando..." : "Enviar a Aprobacion (EN_REVISION)"}
-            </button>
+            {canSubmitToReview ? (
+              <button onClick={handleFinish} disabled={loading}
+                className="w-full flex items-center justify-center gap-2 px-6 py-4 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50">
+                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
+                {loading ? "Enviando..." : "Enviar a Aprobacion (EN_REVISION)"}
+              </button>
+            ) : (
+              <p className="text-sm text-slate-400 text-center bg-slate-50 rounded-xl p-4">
+                Tu rol no tiene permiso para enviar este reporte a aprobacion. Pide a un OPERADOR_AREA o ADMIN que lo haga.
+              </p>
+            )}
           </div>
         )}
       </div>

@@ -97,7 +97,7 @@ export default function SettingsPage() {
     setTestLoading(true); setError(""); setSuccess("");
     try {
       const resp = await api.post(`${NOTIF_API}/test/smtp`, {
-        to_email: testEmail, subject: "Prueba VisionSuper",
+        to_email: testEmail, subject: "Prueba VisionSSF",
         body: "<h2>Prueba exitosa</h2><p>La configuracion SMTP funciona correctamente.</p>",
       });
       if (resp.data.success) setSuccess("Email de prueba enviado exitosamente");

@@ -1,7 +1,7 @@
 from typing import List
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -29,6 +29,8 @@ from app.services.regulatory_spec_service import (
     validate_records_against_spec,
 )
 from app.services.ssf_catalog_sync_service import sync_ssf_dimension_catalog
+from app.services import circular_xsd_service as xsd_svc
+from app.services import circular_pdf_service as pdf_svc
 
 router = APIRouter(prefix="/regulatory-spec", tags=["Catalogo Regulatorio"])
 
@@ -47,6 +49,93 @@ async def get_domain_categories(
     current_user: User = Depends(get_current_user),
 ):
     return await list_domain_categories(db)
+
+
+@router.post("/import-xsd/bundled")
+async def import_bundled_xsd(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_admin),
+):
+    """Carga/actualiza las 113 estructuras desde los XSD oficiales que trae la aplicacion."""
+    return await xsd_svc.import_bundled_xsds(db)
+
+
+@router.post("/import-xsd")
+async def import_xsd_file(
+    file: UploadFile = File(...),
+    code: str = Form(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_admin),
+):
+    """Carga una estructura desde un XSD publicado por la Superintendencia (ej. una version
+    nueva). El codigo se toma del parametro o del nombre del archivo (ej. 2-001A__...xsd)."""
+    report_code = code or xsd_svc.code_from_filename(file.filename or "")
+    if not report_code:
+        raise HTTPException(400, "Indique el codigo de la estructura (ej. 2-001A)")
+    return await xsd_svc.import_structure_from_xsd(db, report_code, await file.read())
+
+
+@router.post("/pdf-proposals/load")
+async def load_pdf_proposals(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_admin),
+):
+    """Carga las propuestas extraidas del PDF del anexo tecnico (quedan PENDIENTES de revision)
+    y crea las estructuras que se entregan en PDF."""
+    return await pdf_svc.load_proposals(db)
+
+
+@router.post("/schedule-proposals/load")
+async def load_schedule_proposals(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_admin)):
+    """Propone periodicidad, plazo y firmantes desde las tablas resumen de la Circular."""
+    return await pdf_svc.load_schedule_proposals(db)
+
+
+@router.post("/schedule-proposals/apply-verified")
+async def apply_verified_schedules(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_admin)):
+    return await pdf_svc.apply_verified_schedules(db, current_user.id)
+
+
+@router.get("/review/summary")
+async def review_summary(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await pdf_svc.review_summary(db)
+
+
+@router.get("/{report_code}/proposals")
+async def list_report_proposals(
+    report_code: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await pdf_svc.list_proposals(db, report_code)
+
+
+@router.post("/{report_code}/proposals/{action}")
+async def resolve_report_proposals(
+    report_code: str,
+    action: str,
+    payload: dict,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_admin),
+):
+    """action: apply | reject. payload: {"ids": [...] o null para todas, "overrides": {id: {...}}}"""
+    if action not in ("apply", "reject"):
+        raise HTTPException(400, "Accion invalida")
+    return await pdf_svc.resolve_proposals(
+        db, report_code, payload.get("ids"), action, current_user.id, payload.get("overrides"))
+
+
+@router.put("/{report_code}/meta")
+async def update_structure_meta(
+    report_code: str,
+    payload: dict,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_admin),
+):
+    return await pdf_svc.update_structure_meta(db, report_code, payload)
 
 
 @router.post("/import-xml")
@@ -122,7 +211,9 @@ async def validate_records(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    errors = await validate_records_against_spec(db, request.report_code, request.records, request.field_names)
+    errors = await validate_records_against_spec(
+        db, request.report_code, request.records, request.field_names, request.context
+    )
     return ValidateRecordsResponse(
         is_valid=len(errors) == 0,
         total_records=len(request.records),

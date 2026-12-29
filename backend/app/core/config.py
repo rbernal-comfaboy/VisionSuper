@@ -19,7 +19,11 @@ class Settings(BaseSettings):
 
     DEBUG: bool = True
 
-    CORS_ORIGINS: List[str] = ["*"]
+    # "*" + allow_credentials=True es una combinacion que los navegadores ya rechazan y que
+    # en un despliegue real expondria cookies/tokens a cualquier origen -- se restringe a los
+    # hosts de desarrollo conocidos; en otros entornos se sobreescribe con la env var CORS_ORIGINS
+    # (coma-separada).
+    CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
     class Config:
         env_file = ".env"

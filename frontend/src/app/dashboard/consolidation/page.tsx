@@ -4,12 +4,14 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Boxes, Upload, CheckCircle2, XCircle, AlertTriangle, Layers, GitMerge,
   Loader2, RefreshCw, ChevronDown, ChevronRight, Scale, Send, Filter,
-  FileSpreadsheet, FileCode, History, ListOrdered, ClipboardCheck, Pencil, Check, X,
+  FileSpreadsheet, FileCode, History, ListOrdered, ClipboardCheck, Pencil, Check, X, Eye,
 } from "lucide-react";
 import { regulatorySpecAPI, multiSourceAPI, signingAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ErrorBanner, ToastStack, type Toast } from "@/components/connector-ui";
 import SourceLoader from "@/components/multi-source/SourceLoader";
 import LiveStats from "@/components/multi-source/LiveStats";
+import AllSourcesGrid from "@/components/multi-source/AllSourcesGrid";
+import type { ColumnValidation } from "@/types/column-config";
 
 type FieldSpec = {
   field_name: string;
@@ -46,6 +48,19 @@ export default function ConsolidationPage() {
 
   const [keyFields, setKeyFields] = useState<string[]>([]);
   const [consolidating, setConsolidating] = useState(false);
+  const [remappingSource, setRemappingSource] = useState<string | null>(null);
+  const handleAutoRemap = async (sourceType: string) => {
+    setRemappingSource(sourceType);
+    try {
+      const res = await multiSourceAPI.autoRemapSource(reportCode, period, sourceType);
+      pushToast("ok", `Fuente '${sourceType}' mapeada: ${res.data.mapped_columns} columna(s), ${res.data.remapped} registro(s)`);
+      await refreshStatus();
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "No se pudo mapear la fuente automaticamente");
+    } finally {
+      setRemappingSource(null);
+    }
+  };
   const [expandedRow, setExpandedRow] = useState<number | null>(null);
 
   const [priorityRules, setPriorityRules] = useState<Record<string, string[]>>({});
@@ -100,6 +115,20 @@ export default function ConsolidationPage() {
   }, []);
 
   const structure = useMemo(() => structures.find((s) => s.code === reportCode) || null, [structures, reportCode]);
+
+  const [showAllSourcesGrid, setShowAllSourcesGrid] = useState(false);
+  const allSourcesColumnConfigs: ColumnValidation[] = useMemo(
+    () =>
+      (structure?.fields || []).map((f) => ({
+        field: f.field_name,
+        header_name: f.field_label,
+        data_type: f.data_type === "NUMERICO" ? "decimal" : f.data_type === "FECHA" ? "date" : "string",
+        required: f.is_required,
+        default_value: "",
+        validation: f.max_length ? { type: "text_length", params: { max_length: f.max_length } } : undefined,
+      })),
+    [structure]
+  );
 
   useEffect(() => {
     setKeyFields([]);
@@ -230,6 +259,21 @@ export default function ConsolidationPage() {
     URL.revokeObjectURL(url);
   };
 
+  // Blob error responses no traen el detalle del backend como JSON directo -- hay que leer
+  // el blob como texto primero. Antes esto se perdia y siempre se mostraba un mensaje
+  // generico aunque el backend si explicara el problema real (#19).
+  const extractBlobErrorDetail = async (e: any, fallback: string): Promise<string> => {
+    try {
+      const blob = e?.response?.data;
+      if (blob instanceof Blob) {
+        const text = await blob.text();
+        const parsed = JSON.parse(text);
+        if (parsed?.detail) return parsed.detail;
+      }
+    } catch {}
+    return e?.response?.data?.detail || fallback;
+  };
+
   const handleDownloadExcel = async (reportId: string) => {
     setDownloadingExcel(true);
     try {
@@ -240,7 +284,7 @@ export default function ConsolidationPage() {
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       );
     } catch (e: any) {
-      pushToast("err", "Error descargando el Excel");
+      pushToast("err", await extractBlobErrorDetail(e, "Error descargando el Excel"));
     } finally {
       setDownloadingExcel(false);
     }
@@ -252,7 +296,7 @@ export default function ConsolidationPage() {
       const res = await signingAPI.downloadXml(reportId);
       triggerBlobDownload(res.data, `${reportCode}_${period}.xml`, "application/xml");
     } catch (e: any) {
-      pushToast("err", "Error descargando el XML");
+      pushToast("err", await extractBlobErrorDetail(e, "Error descargando el XML"));
     } finally {
       setDownloadingXml(false);
     }
@@ -320,6 +364,10 @@ export default function ConsolidationPage() {
     setKeyFields((kf) => (kf.includes(name) ? kf.filter((f) => f !== name) : [...kf, name]));
   };
 
+  const [conflictInfo, setConflictInfo] = useState<any>(null);
+  const [preview, setPreview] = useState<any>(null);
+  const [previewing, setPreviewing] = useState(false);
+
   const handleConsolidate = async () => {
     if (keyFields.length === 0) {
       pushToast("err", "Selecciona al menos un campo llave para agrupar los registros");
@@ -332,11 +380,36 @@ export default function ConsolidationPage() {
         res.data.invalid_records === 0 ? "ok" : "err",
         `Consolidado: ${res.data.consolidated_records} registro(s) (${res.data.valid_records} validos, ${res.data.invalid_records} con errores)`
       );
+      // Visibilidad de lo que antes se resolvia en silencio al agrupar por llave (Eje 4, V5
+      // y Eje 1, #3): cuantas llaves tuvieron valores distintos entre fuentes (resueltos por
+      // prioridad) y cuantas filas de mas aporto cada fuente para su propia llave.
+      setConflictInfo({
+        conflict_keys: res.data.conflict_keys || 0,
+        conflicts_by_field: res.data.conflicts_by_field || {},
+        duplicates_by_source: res.data.duplicates_by_source || {},
+      });
       refreshStatus();
     } catch (e: any) {
       pushToast("err", e?.response?.data?.detail || "Error consolidando");
     } finally {
       setConsolidating(false);
+    }
+  };
+
+  const handlePreviewValidation = async () => {
+    if (keyFields.length === 0) {
+      pushToast("err", "Selecciona al menos un campo llave para previsualizar");
+      return;
+    }
+    setPreviewing(true);
+    setPreview(null);
+    try {
+      const res = await multiSourceAPI.previewValidation(reportCode, period, keyFields);
+      setPreview(res.data);
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error al previsualizar la validacion");
+    } finally {
+      setPreviewing(false);
     }
   };
 
@@ -376,6 +449,27 @@ export default function ConsolidationPage() {
         </button>
       </div>
 
+      {completeness?.sources?.filter((src: any) => src.unmapped).map((src: any) => (
+        <div key={src.source_type} className="flex items-start justify-between gap-3 bg-amber-50 border border-amber-200 rounded-lg p-3">
+          <div className="text-xs text-amber-800">
+            <p className="font-semibold">
+              La fuente &quot;{src.source_type}&quot; ({src.records.toLocaleString("es-CO")} registros) no esta mapeada a los campos del reporte
+            </p>
+            <p className="mt-0.5">
+              Se cargo con sus encabezados originales ({src.unmapped_columns.slice(0, 4).join(", ")}
+              {src.unmapped_columns.length > 4 ? "..." : ""}), por eso la completitud aparece en 0%.
+            </p>
+          </div>
+          <button
+            onClick={() => handleAutoRemap(src.source_type)}
+            disabled={remappingSource === src.source_type}
+            className="shrink-0 px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs font-medium hover:bg-amber-700 disabled:opacity-50"
+          >
+            {remappingSource === src.source_type ? "Mapeando..." : "Mapear ahora"}
+          </button>
+        </div>
+      ))}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3 mb-4">
@@ -395,11 +489,21 @@ export default function ConsolidationPage() {
         </div>
 
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center">
-              <Layers className="w-5 h-5 text-indigo-600" />
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center">
+                <Layers className="w-5 h-5 text-indigo-600" />
+              </div>
+              <h3 className="text-lg font-semibold text-slate-900">Completitud por campo</h3>
             </div>
-            <h3 className="text-lg font-semibold text-slate-900">Completitud por campo</h3>
+            <button
+              onClick={() => setShowAllSourcesGrid(true)}
+              disabled={!sources?.total_raw_records}
+              title="Ver y editar los registros de todas las fuentes en una hoja"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" /> Ver
+            </button>
           </div>
           {!completeness ? (
             <p className="text-sm text-slate-400">Sin datos todavia.</p>
@@ -417,7 +521,11 @@ export default function ConsolidationPage() {
               </div>
               <div className="max-h-72 overflow-y-auto space-y-1">
                 {completeness.fields.map((f: any) => (
-                  <div key={f.field_name} className="flex items-center gap-2 text-xs">
+                  <div
+                    key={f.field_name}
+                    className="flex items-center gap-2 text-xs"
+                    title={Object.entries(f.by_source || {}).map(([k, v]) => `${k}: ${v}`).join(" | ")}
+                  >
                     <span className={`w-40 truncate ${f.is_required ? "font-semibold text-slate-700" : "text-slate-500"}`}>
                       {f.field_label}
                     </span>
@@ -508,13 +616,65 @@ export default function ConsolidationPage() {
             </button>
           </div>
         )}
-        <button
-          onClick={handleConsolidate}
-          disabled={consolidating}
-          className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 disabled:opacity-50"
-        >
-          {consolidating ? <Spinner /> : <GitMerge className="w-4 h-4" />} Consolidar {reportCode}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={handlePreviewValidation}
+            disabled={previewing}
+            title="Revisa los errores de todo el dataset combinado sin tocar lo ya consolidado"
+            className="flex items-center gap-2 px-4 py-2 border border-violet-300 text-violet-700 rounded-lg text-sm font-medium hover:bg-violet-50 disabled:opacity-50"
+          >
+            {previewing ? <Spinner /> : <Eye className="w-4 h-4" />} Previsualizar validacion
+          </button>
+          <button
+            onClick={handleConsolidate}
+            disabled={consolidating}
+            className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 disabled:opacity-50"
+          >
+            {consolidating ? <Spinner /> : <GitMerge className="w-4 h-4" />} Consolidar {reportCode}
+          </button>
+        </div>
+
+        {preview && (
+          <div className="mt-4 border border-violet-200 bg-violet-50/40 rounded-lg p-3 text-xs">
+            <p className="font-semibold text-slate-700 mb-1">
+              Previsualizacion: {preview.consolidated_records} registro(s) combinados -
+              {" "}{preview.valid_records} validos / {preview.invalid_records} con errores ({preview.total_errors} errores en total)
+            </p>
+            {Object.keys(preview.errors_by_field || {}).length > 0 && (
+              <>
+                <p className="text-slate-500 mb-1">Campos con mas errores (de mayor a menor):</p>
+                <div className="space-y-1">
+                  {Object.entries(preview.errors_by_field).map(([field, count]: any) => (
+                    <div key={field} className="flex items-center gap-2">
+                      <span className="w-48 truncate text-slate-600">{field}</span>
+                      <div className="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div className="h-full bg-red-400" style={{ width: `${Math.min(100, (count / preview.total_errors) * 100)}%` }} />
+                      </div>
+                      <span className="w-10 text-right text-slate-400">{count}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {conflictInfo && (conflictInfo.conflict_keys > 0 || Object.keys(conflictInfo.duplicates_by_source).length > 0) && (
+          <div className="mt-4 border border-amber-200 bg-amber-50 rounded-lg p-3 text-xs text-amber-800">
+            {conflictInfo.conflict_keys > 0 && (
+              <p>
+                <strong>{conflictInfo.conflict_keys}</strong> llave(s) tuvieron valores distintos entre fuentes (resueltos por la
+                prioridad configurada arriba). Campos con mas conflictos: {Object.entries(conflictInfo.conflicts_by_field).map(([f, n]: any) => `${f} (${n})`).join(", ")}.
+              </p>
+            )}
+            {Object.keys(conflictInfo.duplicates_by_source).length > 0 && (
+              <p className="mt-1">
+                Filas duplicadas dentro de su propia fuente (misma llave repetida):{" "}
+                {Object.entries(conflictInfo.duplicates_by_source).map(([s, n]: any) => `${s} (${n})`).join(", ")}.
+              </p>
+            )}
+          </div>
+        )}
 
         {consolidated && consolidated.total > 0 && (
           <div className="mt-6 pt-4 border-t border-slate-100">
@@ -876,6 +1036,17 @@ export default function ConsolidationPage() {
           </div>
         )}
       </div>
+
+      {showAllSourcesGrid && sources && (
+        <AllSourcesGrid
+          reportCode={reportCode}
+          period={period}
+          totalCount={sources.total_raw_records}
+          columnConfigs={allSourcesColumnConfigs}
+          onClose={() => setShowAllSourcesGrid(false)}
+          pushToast={pushToast}
+        />
+      )}
     </div>
   );
 }

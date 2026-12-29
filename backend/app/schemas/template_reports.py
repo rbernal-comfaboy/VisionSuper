@@ -34,6 +34,7 @@ class TemplateReportResponse(BaseModel):
     workflow_id: Optional[UUID] = None
     workflow_name: Optional[str] = None
     regulatory_report_code: Optional[str] = None
+    schema_json: Optional[dict] = None
     is_active: bool
     created_at: datetime
     updated_at: Optional[datetime] = None

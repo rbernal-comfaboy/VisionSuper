@@ -44,6 +44,41 @@ class IngestFromSqlRequest(BaseModel):
     sum_fields: Optional[List[str]] = None
 
 
+class ReportDataSourceCreate(BaseModel):
+    report_code: str
+    data_source_id: Optional[str] = None
+    connection_id: Optional[str] = None
+    label: Optional[str] = None
+    source_type: Optional[str] = None
+    sql_template: Optional[str] = None
+    group_by: Optional[List[str]] = None
+    sum_fields: Optional[List[str]] = None
+
+
+class ReportDataSourceUpdate(BaseModel):
+    data_source_id: Optional[str] = None
+    label: Optional[str] = None
+    connection_id: Optional[str] = None
+    source_type: Optional[str] = None
+    sql_template: Optional[str] = None
+    group_by: Optional[List[str]] = None
+    sum_fields: Optional[List[str]] = None
+    is_active: Optional[bool] = None
+
+
+class ReportDataSourceResponse(BaseModel):
+    id: str
+    report_code: str
+    connection_id: str
+    connection_name: Optional[str] = None
+    label: str
+    source_type: str
+    sql_template: str
+    group_by: Optional[List[str]] = None
+    sum_fields: Optional[List[str]] = None
+    is_active: bool
+
+
 class ManualOverrideRequest(BaseModel):
     key_fields: List[str]
     key_values: Dict[str, Any]

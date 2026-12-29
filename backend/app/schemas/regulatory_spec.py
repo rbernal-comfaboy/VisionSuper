@@ -9,6 +9,10 @@ class RegulatoryFieldSpecResponse(BaseModel):
     order_index: int
     data_type: str
     max_length: Optional[int] = None
+    min_length: Optional[int] = None
+    numeric_min: Optional[float] = None
+    numeric_max: Optional[float] = None
+    date_format: Optional[str] = None
     is_required: bool
     domain_category: Optional[str] = None
     fk_field_of_report_code: Optional[str] = None
@@ -24,6 +28,16 @@ class RegulatoryReportStructureResponse(BaseModel):
     chapter: str
     description: Optional[str] = None
     fk_report_code: Optional[str] = None
+    xml_root: Optional[str] = None
+    xml_row_tag: Optional[str] = None
+    schema_version: Optional[str] = None
+    periodicity: Optional[str] = None
+    deadline_rule: Optional[Dict[str, Any]] = None
+    signers: Optional[List[str]] = None
+    delivery_format: Optional[str] = None
+    applies_to_ccf: Optional[bool] = None
+    exception_note: Optional[str] = None
+    metadata_reviewed: Optional[bool] = None
     fields: List[RegulatoryFieldSpecResponse] = []
 
     class Config:
@@ -38,6 +52,9 @@ class ValidateRecordsRequest(BaseModel):
     # desactivar campos" en el mapeo de fuentes). Si se omite, se valida contra todos los
     # campos de la estructura (comportamiento de siempre).
     field_names: Optional[List[str]] = None
+    # Datos adicionales para reglas de negocio cruzadas (ej. codigos de infraestructura del
+    # 2-004A para validar el Codigo Infraestructura de 2-006A). Ver report_business_rules.py.
+    context: Optional[Dict[str, Any]] = None
 
 
 class FieldValidationError(BaseModel):

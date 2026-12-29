@@ -1,0 +1,638 @@
+{
+ "TABLA_46_CONCEPTOS_FOSFEC_ESTRUCTURA_C": {
+  "table_number": "Tabla 46",
+  "title": "CONCEPTOS FOSFEC ESTRUCTURA C",
+  "rows": [
+   {
+    "code": "26",
+    "description": "Número de empresas afiliadas beneficiarias programas de capacitación para el fortalecimiento del recurso humano para la productividad"
+   },
+   {
+    "code": "27",
+    "description": "Cantidad de empresas MYPIMES beneficiadas con procesos de innovación y apropiación tecnológica componente fomento y desarrollo empresarial"
+   },
+   {
+    "code": "28",
+    "description": "Cantidad de empresas MYPIMES beneficiadas con Laboratorios para actividades del fomento y desarrollo empresarial"
+   },
+   {
+    "code": "29",
+    "description": "Cantidad de empresas MYPIMES beneficiadas con Asistencia técnica componente fomento y desarrollo empresarial"
+   },
+   {
+    "code": "30",
+    "description": "Otros gastos Fomento y Desarrollo Empresarial"
+   }
+  ]
+ },
+ "TABLA_111_COMPONENTE_VIVIENDA": {
+  "table_number": "Tabla 111",
+  "title": "COMPONENTE VIVIENDA",
+  "rows": [
+   {
+    "code": "1",
+    "description": "Urbano"
+   },
+   {
+    "code": "2",
+    "description": "Rural"
+   },
+   {
+    "code": "3",
+    "description": "Decreto 1819 de 2015"
+   },
+   {
+    "code": "4",
+    "description": "Integrante del Grupo Familiar"
+   },
+   {
+    "code": "5",
+    "description": "Urbano segunda prioridad"
+   },
+   {
+    "code": "6",
+    "description": "Rural segunda prioridad"
+   }
+  ]
+ },
+ "TABLA_115_TIPOS_DE_ACTIVIDAD_PROYECTOS": {
+  "table_number": "Tabla 115",
+  "title": "TIPOS DE ACTIVIDAD PROYECTOS",
+  "rows": [
+   {
+    "code": "06-02",
+    "description": "Valor de la negociación (comodato) Valor en pesos"
+   },
+   {
+    "code": "06-03",
+    "description": "Valor de la negociación (compra) Valor en pesos"
+   },
+   {
+    "code": "06-04",
+    "description": "Valor de la negociación (permutas) Valor en pesos"
+   },
+   {
+    "code": "07-01",
+    "description": "Número de las acciones, cuota o partes de interés social Cantidad"
+   },
+   {
+    "code": "07-02",
+    "description": "Valor de las acciones, cuota o partes de interés social Valor en pesos"
+   },
+   {
+    "code": "04-01",
+    "description": "Libre inversión Cantidad de créditos"
+   },
+   {
+    "code": "04-02",
+    "description": "Consumo Cantidad de créditos"
+   },
+   {
+    "code": "04-03",
+    "description": "Créditos educativos Cantidad de créditos"
+   },
+   {
+    "code": "04-04",
+    "description": "Créditos de salud Cantidad de créditos"
+   },
+   {
+    "code": "04-05",
+    "description": "Créditos de vivienda Cantidad de créditos"
+   },
+   {
+    "code": "04-06",
+    "description": "Fomento, emprendimiento empresarial Cantidad de créditos"
+   },
+   {
+    "code": "04-07",
+    "description": "Otros Cantidad de créditos"
+   },
+   {
+    "code": "04-08",
+    "description": "Crédito de mercadeo Cantidad de créditos"
+   },
+   {
+    "code": "04-09",
+    "description": "Recreación y turismo Cantidad de créditos"
+   },
+   {
+    "code": "04-10",
+    "description": "Valor de créditos de libre inversión Valor en pesos"
+   },
+   {
+    "code": "04-11",
+    "description": "Valor de créditos de consumo Valor en pesos"
+   },
+   {
+    "code": "04-12",
+    "description": "Valor de créditos educativos Valor en pesos"
+   },
+   {
+    "code": "04-13",
+    "description": "Valor de créditos de salud Valor en pesos"
+   },
+   {
+    "code": "04-14",
+    "description": "Valor de créditos de vivienda Valor en pesos"
+   },
+   {
+    "code": "04-15",
+    "description": "Valor d e créditos de fomento, emprendimiento Empresarial Valor en pesos"
+   },
+   {
+    "code": "04-16",
+    "description": "Valor de créditos de otros Valor en pesos"
+   },
+   {
+    "code": "04-17",
+    "description": "Valor de crédito de mercadeo Valor en pesos"
+   },
+   {
+    "code": "04-18",
+    "description": "Valor de créditos de recreación y turismo Valor en pesos"
+   },
+   {
+    "code": "09-01",
+    "description": "Porcentaje de las obras asociadas al proyecto, Ejecutado en el período de reporte Valor en porcentaje"
+   },
+   {
+    "code": "09-02",
+    "description": "Cantidad de créditos hipotecarios y microcréditos para la adquisición de vivienda de interés social que se asignaron en el período de reporte Cantidad de créditos hipotecarios y microcréditos"
+   },
+   {
+    "code": "09-03",
+    "description": "Valor total de los créditos hipotecarios y microcréditos para la adquisición de vivienda de interés social que se asignaron en el período de reporte Valor en pesos"
+   },
+   {
+    "code": "10-01",
+    "description": "Valor de la capitalización Valor en pesos"
+   },
+   {
+    "code": "10-02",
+    "description": "Cantidad de acciones Cantidad de acciones"
+   }
+  ]
+ },
+ "TABLA_208_TIPOLOGIA_SOLUCIONES_VIVIENDA_FOVIS": {
+  "table_number": "Tabla 208",
+  "title": "TIPOLOGÍA DE SOLUCIONES DE VIVIENDA DEL PROYECTO",
+  "rows": [
+   {
+    "code": "1",
+    "description": "Tipología 1"
+   },
+   {
+    "code": "2",
+    "description": "Tipología 2"
+   },
+   {
+    "code": "3",
+    "description": "Tipología 3"
+   },
+   {
+    "code": "4",
+    "description": "Tipología 4"
+   },
+   {
+    "code": "5",
+    "description": "Tipología 5"
+   },
+   {
+    "code": "6",
+    "description": "Tipología 6"
+   },
+   {
+    "code": "7",
+    "description": "Tipología 7"
+   },
+   {
+    "code": "8",
+    "description": "Tipología 8"
+   },
+   {
+    "code": "9",
+    "description": "Tipología 9"
+   }
+  ]
+ },
+ "TABLA_210_MODALIDAD_DE_FOVIS": {
+  "table_number": "Tabla 210",
+  "title": "MODALIDAD DE FOVIS",
+  "rows": [
+   {
+    "code": "1",
+    "description": "Para la adquisición y desarrollo de proyectos de vivienda de interés social"
+   },
+   {
+    "code": "2",
+    "description": "Para el otorgamiento de créditos hipotecarios y microcréditos para la adquisición de vivienda de interés social por parte de los afiliados de la respectiva caja de compensación familiar"
+   },
+   {
+    "code": "3",
+    "description": "Para el otorgamiento de financiación a oferentes de programas y proyectos de vivienda de interés social para sus respectivos afiliados"
+   },
+   {
+    "code": "4",
+    "description": "Para la adquisición de lotes para adelantar proyectos de vivienda de interés social"
+   },
+   {
+    "code": "5",
+    "description": "Para destinar recursos en programas integrales de renovación y redensificación urbana"
+   },
+   {
+    "code": "6",
+    "description": "Para la compra derechos fiduciarios para desarrollar proyectos de vivienda de interés social"
+   }
+  ]
+ },
+ "TABLA_S1_ESTANDAR_PROTECCION_DE_DATOS": {
+  "table_number": "Tabla S1",
+  "title": "ESTÁNDAR PROTECCIÓN DE DATOS",
+  "rows": [
+   {
+    "code": "1",
+    "description": "¿Cuenta la Entidad con una política para la Protección de datos Personales? Política de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "2",
+    "description": "¿La política para el Tratamiento de los datos Personales está en lenguaje claro y sencillo y es de conocimiento de los interesados? Política de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "3",
+    "description": "¿La política para el Tratamiento de los datos Personales incluye información sobre el tratamiento y finalidad de los datos personales? Política de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "4",
+    "description": "¿La política para el Tratamiento de los datos Personales incluye información sobre derechos de los Titulares? Política de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "5",
+    "description": "¿La política para el Tratamiento de los datos Personales indica al usuario el responsable de atención de PQRS ante quien pueda ejercer sus derechos? Política de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "6",
+    "description": "¿Se informa a los Titulares de la existencia de la política para el Tratamiento de los datos Personales por medio de un aviso de privacidad? Aviso de Privacidad"
+   },
+   {
+    "code": "7",
+    "description": "El aviso de privacidad contiene, como mínimo, la siguiente información: a. La identidad, domicilio y datos de contacto del responsable del tratamiento. b. El tipo de tratamiento al cual serán sometidos los datos y la finalidad del mismo. c. Los derechos del titular d. Los mecanismos generales dispuestos por el responsable para que el titular conozca la política de tratamiento de la información y los cambios sustanciales que se produzcan en ella. En todos los casos, debe informar al titular cómo acceder o consultar la política de tratamiento de información. e. La facultad que tiene el Titular de contestar a preguntas sobre datos sensibles o sobre datos de niños, niñas y adolescentes Aviso de Privacidad"
+   },
+   {
+    "code": "8",
+    "description": "¿Se transfieren datos personales a países que garanticen niveles adecuados de protección de datos? Transferencia y Transmisión Internacional de Datos Personales"
+   },
+   {
+    "code": "9",
+    "description": "¿Existen procedimientos para garantizar el Tratamiento de los datos personales que se transfieren a otro país? Transferencia y Transmisión Internacional de Datos Personales"
+   },
+   {
+    "code": "10",
+    "description": "¿Se han suscrito contratos con los Responsables de Tratamiento de la entidad contraparte, en donde se establecen condiciones para la transferencia y, mediante las cuales, se establecen las obligaciones que garantiza el cumplimiento de los principios que rige el Tratamiento de datos personales? Transferencia y Transmisión Internacional de Datos Personales"
+   },
+   {
+    "code": "11",
+    "description": "¿Se incluye en los contratos la obligación, del Encargado de la contraparte, de garantizar la seguridad de las bases de datos y de guardar la confidencialidad respecto del Tratamiento de datos personales? Transferencia y Transmisión Internacional de Datos Personales"
+   },
+   {
+    "code": "12",
+    "description": "¿Se establecen las obligaciones y condiciones a tener en cuenta en cada uno de los procesos establecidos en la entidad, así como se tiene Programa de Tratamiento de Datos Personales documentado los procedimientos de recolección, uso y eliminación de los datos personales?"
+   },
+   {
+    "code": "13",
+    "description": "¿Se cuenta con la autorización de los Titulares para el Tratamiento de los datos personales? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "14",
+    "description": "¿Se dispone de un inventario de bases de datos, con el cual pueda conocer qué datos se almacenan, cómo se utilizan y si realmente son objeto de tratamiento de datos personales? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "15",
+    "description": "¿Se establecen las medidas contractuales requeridas para formalizar la transmisión y/o transferencia de tratamiento de datos personales a un tercero con datos sensibles de información personal? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "16",
+    "description": "¿Se han implementado procedimientos para dar a conocer a los Titulares las finalidades del tratamiento de datos personales, los derechos que le asisten y los canales de atención para el ejercicio de su derecho de habeas data? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "17",
+    "description": "¿Se han implementado procedimientos para que el Titular pueda conocer, actualizar, rectificar y suprimir información personal y en dado caso para revocar la autorización? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "18",
+    "description": "¿Se han implementado procedimientos para la atención a PQRS de los Titulares con relación al Tratamiento de datos personales? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "19",
+    "description": "¿Se conserva prueba de haber informado a los Titulares sobre el Tratamiento de datos personales, sus derechos y canales y procedimientos establecidos? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "20",
+    "description": "¿Se ha implementado procedimiento para manejar los incidentes o vulneraciones de seguridad a los sistemas de información, dentro del cual se contempla rendir informes internos y reportar los incidentes a los titulares de datos personales y a la Superintendencia de Industria y Comercio SIC? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "21",
+    "description": "¿Se establecen y desarrollan estrategias de capacitación y sensibilización al interior de la Entidad en materia de protección de datos personales? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "22",
+    "description": "¿Se establece el (los) ¿Responsable(s) del Tratamiento de Datos Personales o la respectiva delegación, si es el caso? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "23",
+    "description": "¿Se establece el (los) Encargado(s) del Tratamiento de Datos Personales? Programa de Tratamiento de Datos Personales"
+   },
+   {
+    "code": "24",
+    "description": "¿Para el Encargado, se establecen las obligaciones y condiciones de su desempeño para cada uno de los procesos establecidos en la entidad y procedimientos de recolección, uso y eliminación de los datos personales? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "25",
+    "description": "¿Existen procedimientos internos para asegurar que los Encargados garanticen la protección de los datos personales? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "26",
+    "description": "¿Se establece formalmente a los Encargados el Tratamiento que éste podrá hacer con los datos personales y las responsabilidades a las que se compromete? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "27",
+    "description": "¿Se establece formalmente a los Encargados cláusulas de confidencialidad de la información de los datos personales? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "28",
+    "description": "¿Se exige a los Encargados tener y mantener políticas de seguridad de la información y tratamiento de datos personales antes de entregar las bases de datos? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "29",
+    "description": "¿Se han implementado medidas apropiadas y efectivas para cumplir con las obligaciones establecidas en la ley de Protección de Datos Personales? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "30",
+    "description": "¿Se han implementado medidas apropiadas y efectivas para cumplir con las obligaciones establecidas de acuerdo con el tipo de Tratamiento que se realicen con los datos personales? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "31",
+    "description": "¿Se establece dentro de la Entidad un oficial de protección de datos personales? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "32",
+    "description": "¿Se ha adoptado un Modelo de Seguridad y Privacidad de la Información MSPI? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "33",
+    "description": "¿Se ha establecido mecanismos internos para implementar la Política de Tratamiento de Datos Personales? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "34",
+    "description": "¿Se han establecido mecanismos que garanticen la divulgación interna, así como procesos de capacitación y entrenamiento en materia de protección de datos personales? Gestión de Encargado(s) del Tratamiento"
+   },
+   {
+    "code": "35",
+    "description": "¿Se han registrado las bases de datos con información personal que dispone la Entidad en el Registro Nacional de Bases de Datos que administra la Superintendencia de Industria y Comercio? Del Registro Nacional de Bases de Datos"
+   },
+   {
+    "code": "36",
+    "description": "¿Se han implementado dentro del proceso de gestión del riesgo lo relacionado con las obligaciones y cumplimiento del Programa de Tratamiento de los datos personales? Gestión del riesgo de sistemas de información"
+   },
+   {
+    "code": "37",
+    "description": "¿Se realiza una evaluación de riesgos y de la implementación y seguimiento a los controles establecidos, relacionados con el programa de tratamiento de datos personales? Gestión del riesgo de sistemas de información"
+   },
+   {
+    "code": "38",
+    "description": "¿Se cuenta con planes de auditoria para verificar el cumplimiento del programa de tratamiento de datos personales? Procesos de auditoria / control interno"
+   }
+  ]
+ },
+ "TABLA_S2_ESTANDAR_POLITICA_DE_SEGURIDAD": {
+  "table_number": "Tabla S2",
+  "title": "ESTÁNDAR A EVALUAR",
+  "rows": [
+   {
+    "code": "29",
+    "description": "¿Establece el plan de copias de seguridad la información que debe incluirse en las copias de seguridad, qué tipo de soporte se utilizará, con qué periodicidad y en qué instalaciones físicas se alojarán? Copias de seguridad"
+   },
+   {
+    "code": "30",
+    "description": "¿Establece el plan de copias de seguridad información pruebas periódicas para verificar la integridad y la correcta recuperación de la información? Copias de seguridad"
+   },
+   {
+    "code": "31",
+    "description": "¿Hace uso de servicios cloud (la nube) para almacenar información? Se encuentra cifrada la información. Posee un ANS con su proveedor (¿confidencialidad, integridad, disponibilidad y control de acceso a las copias? Copias de seguridad"
+   },
+   {
+    "code": "32",
+    "description": "¿Establece la política de copias de seguridad determinaciones para la ubicación, servicios de guarda, periodo de conservación y custodia y, en dado caso, de seguridad física de las copias de seguridad de la entidad? Copias de seguridad"
+   },
+   {
+    "code": "33",
+    "description": "¿En la Entidad se propende por una cultura y uso de buenas prácticas para seguridad de la información, con implementación de varias estrategias como avisos de seguridad que permitan prevenir, proteger y responder ante incidentes de seguridad en la entidad? Cultura por la seguridad de la información"
+   },
+   {
+    "code": "34",
+    "description": "¿Se generan mensajes informativos, de manera oportuna, sobre riesgo en la red por ataques por ingeniería social, phishing, ransomware y actualizaciones de software? Cultura por la seguridad de la información"
+   },
+   {
+    "code": "35",
+    "description": "¿Se generan mensajes informativos y determina si la navegación en internet por los usuarios de la red interna se realiza de manera segura? Cultura por la seguridad de la información"
+   },
+   {
+    "code": "36",
+    "description": "¿Posee la entidad un modelo de gestión de riesgos de seguridad de la información, en el cual se identifican, evalúan y tratan los riesgos de seguridad, así como para seleccionar medidas de seguridad, de preparación y de recuperación? Gestión del riesgo de sistemas de información"
+   },
+   {
+    "code": "37",
+    "description": "La Entidad adelanta a través del área de control interno o por un consultor externo procesos de auditoria para validar la implementación y de la seguridad y privacidad de la información. Procesos de auditoria / control interno"
+   },
+   {
+    "code": "38",
+    "description": "Los reportes de auditoria de seguridad y privacidad de la información, son incluidos dentro de los procesos de mejora por parte de los responsables de la seguridad de la información y en dado caso dentro del proceso de gestión del riesgo. Procesos de auditoria / control interno"
+   },
+   {
+    "code": "39",
+    "description": "Ha adelantado la Entidad proceso de certificación en ISO 27001 y/o en el uso e implementación de modelos internacionales de buenas prácticas. Certificación en Seguridad de la Información"
+   }
+  ]
+ },
+ "TABLA_S3_ESTANDAR_PROGRAMA_CIBERSEGURIDAD": {
+  "table_number": "Tabla S3",
+  "title": "ESTÁNDAR A EVALUAR",
+  "rows": [
+   {
+    "code": "41",
+    "description": "¿Existen estrategias para afianzar la responsabilidad de funcionarios para proteger información en el mundo digital? Verificación de las Habilidades de Seguridad y Formación Adecuada"
+   },
+   {
+    "code": "42",
+    "description": "¿La Entidad posee plan de continuidad donde se establece planes de respuesta a incidentes y de recuperación con base la definición de dependencias y funciones críticas para la prestación de servicios críticos? Gestión y Respuesta a Incidentes"
+   },
+   {
+    "code": "43",
+    "description": "¿Se establece estrategias para la protección de la información y la reputación de la organización, desarrollando e implementando una infraestructura de respuesta a incidentes, para detectar un ataque, contener el daño de forma efectiva, expulsar al atacante, y restaurar la integridad de los sistemas y la red? Gestión y Respuesta a Incidentes"
+   },
+   {
+    "code": "44",
+    "description": "¿Se tienen programadas pruebas de los planes de respuesta y recuperación? ¿El plan de respuesta se ejecuta durante o después de un evento? Gestión y Respuesta a Incidentes"
+   },
+   {
+    "code": "45",
+    "description": "¿Se adelantan pruebas a las defensas de la organización (tecnología, procesos y personas) mediante la simulación de un ataque, utilizando sus mismas acciones y objetivos? Realizar Test de Penetración y Ejercicios de Ataque"
+   },
+   {
+    "code": "46",
+    "description": "¿Se ha aplicado en la Entidad pruebas de Ethical Hacking con aplicación de diversas metodologías para probar la seguridad de sus sistemas? Realizar Test de Penetración y Ejercicios de Ataque"
+   },
+   {
+    "code": "47",
+    "description": "¿Dispone la Entidad de herramientas para el monitoreo del tráfico de red, usuarios remotos, contraseñas de administración, etc. para monitorear y correlación de eventos? Realizar Test de Penetración y Ejercicios de Ataque"
+   }
+  ]
+ },
+ "TABLA_S4_ESTANDAR_SEGURIDAD_SISTEMAS_INFORMACION": {
+  "table_number": "Tabla S4",
+  "title": "ESTÁNDAR SEGURIDAD EN LOS SISTEMAS DE INFORMACIÓN",
+  "rows": [
+   {
+    "code": "1",
+    "description": "¿La Entidad ha establecido una política de seguridad de la información en los procesos de adquisición, desarrollo y mantenimiento de los sistemas de información? Definición estrategia de los sistemas de información"
+   },
+   {
+    "code": "2",
+    "description": "¿Posee la entidad el Catálogo de sistemas de información en la cual se detalle y categorice todos los sistemas de información? Catálogo de sistemas de información"
+   },
+   {
+    "code": "3",
+    "description": "Presentar Catálogo de los Sistemas de Información relacionados con los siguientes procesos y procedimientos: Administrativos / Contables Administración y gestión de Fondos de ley Registro y control de afiliados y beneficiarios Registro y control de la prestación de programas / servicios a afiliados y beneficiarios Control red de centros de prestación de servicios Información a usuarios sitio web / APP Atención a usuarios PQRS Catálogo de sistemas de información TABLA: S4 ESTÁNDAR A EVALUAR Normatividad"
+   },
+   {
+    "code": "4",
+    "description": "¿La Entidad establece una metodología de referencia para el ciclo de vida de desarrollo de sistemas de información? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "5",
+    "description": "¿Se encuentran documentados y aprobados por los interesados los requerimientos funcionales y no funcionales de los sistemas de información, que contemplen la identificación, análisis, validación y trazabilidad de ellos? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "6",
+    "description": "¿Está establecido alcance y metodología de plan de pruebas durante el ciclo de vida de los sistemas de información que comprenda pruebas de código, de sistema y de usuario? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "7",
+    "description": "¿Tiene establecido el uso de ambientes independientes en el ciclo de vida de los sistemas de información? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "8",
+    "description": "¿Está establecido el plan de capacitación y entrenamiento para los sistemas de información para perfiles funcionales y técnicos? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "9",
+    "description": "¿Dispone la Entidad de manuales de usuario, técnico y de operación de los sistemas de información? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "10",
+    "description": "¿Están implementadas auditorias y trazabilidad en los sistemas de información, con registro histórico de acciones auditables? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "11",
+    "description": "¿Se establece la seguridad de la información como parte integral de los sistemas de información durante todo el ciclo de vida? ¿Esto incluye también los requisitos para sistemas de información que prestan servicios en redes públicas? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "12",
+    "description": "¿Se establece requisitos relacionados con seguridad de la información para nuevos sistemas de información o para mejoras a los sistemas de información existentes? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "13",
+    "description": "¿Se determinan controles de seguridad para que la información involucrada en los servicios de aplicaciones que pasan sobre redes públicas? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "14",
+    "description": "¿Se establecen controles para que la información involucrada en las transacciones de los servicios de las aplicaciones, se proteja para evitar la transmisión incompleta, el enrutamiento errado, la alteración no autorizada de mensajes, la divulgación no autorizada, y la duplicación o reproducción de mensajes no autorizada? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "15",
+    "description": "¿Establece el área de TI reglas para el desarrollo de software y de sistemas de información para los desarrollos que se dan dentro de la organización? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "16",
+    "description": "¿Los cambios a los sistemas, dentro del ciclo de vida de desarrollo, se controlan mediante el uso de procedimientos formales de control de cambios? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "17",
+    "description": "¿Cuándo se cambian las plataformas de operación, se revisan las aplicaciones críticas del negocio, y ponerlas a prueba para asegurar que no haya impacto adverso en las operaciones o seguridad de la organización? Metodología de referencia para el desarrollo de sistemas de información TABLA: S4 ESTÁNDAR A EVALUAR Normatividad"
+   },
+   {
+    "code": "18",
+    "description": "¿Se controlan las modificaciones a los paquetes de software y se limitan a los cambios necesarios, aplicando controles estrictos a todos los cambios? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "19",
+    "description": "¿El área de TI de la organización supervisa y hace seguimiento de la actividad de desarrollo de sistemas contratados externamente? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "20",
+    "description": "¿Para los sistemas de información nuevos, actualizaciones y nuevas versiones, se establecen programas de prueba de aceptación y criterios de aceptación? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "21",
+    "description": "¿El área de TI de la organización posee procedimientos, durante el desarrollo, para adelantar pruebas de funcionalidad de la seguridad? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "22",
+    "description": "¿Posee la Entidad un procedimiento para asegurar la protección de los datos usados para pruebas sin exposición de datos sensibles? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "23",
+    "description": "¿Se establece procedimiento para seleccionar, proteger y controlar datos de prueba, mediante uso de copias de la base operativa como base de prueba y de eliminación inmediata, una vez completadas las pruebas? Metodología de referencia para el desarrollo de sistemas de información"
+   },
+   {
+    "code": "24",
+    "description": "¿Tiene control la entidad de derechos patrimoniales sobre los sistemas de información y suscriben contratos de cesión de derecho de parte del desarrollador o proveedor? Derechos patrimoniales"
+   },
+   {
+    "code": "25",
+    "description": "¿La Entidad posee proceso de auditoría a los sistemas de información en cuanto a protección, control y medidas de seguridad de la información de los sistemas de información? Procesos de auditoria / control interno"
+   },
+   {
+    "code": "26",
+    "description": "¿Establece el procedimiento de auditoria la gestión de riesgos de seguridad de la información para evaluar la seguridad de las aplicaciones y sus posibles vulnerabilidades y de la efectividad de los controles implementados? Procesos de auditoria / control interno"
+   },
+   {
+    "code": "27",
+    "description": "¿Establece el procedimiento de auditoria la verificación del cumplimiento de estándares de calidad y normas de control? Procesos de auditoria / control interno"
+   },
+   {
+    "code": "28",
+    "description": "¿Se dispone de auditorías de código y registros de pruebas de calidad sobre aplicaciones informáticas (a nivel de código fuente) que permiten conocer e identificar posibles vulnerabilidades? Procesos de auditoria / control interno"
+   },
+   {
+    "code": "29",
+    "description": "¿Se ha implementado medidas de seguridad a partir de pruebas de Ethical Hacking, con aplicación de diversas metodologías para probar la seguridad de la información? Procesos de auditoria / control interno"
+   }
+  ]
+ },
+ "TABLA_S5_CUMPLIMIENTO_DEL_ESTANDAR": {
+  "table_number": "Tabla S5",
+  "title": "CUMPLIMIENTO DEL ESTÁNDARD",
+  "rows": [
+   {
+    "code": "1",
+    "description": "Ninguno 0%"
+   },
+   {
+    "code": "2",
+    "description": "Cumplimiento bajo 1-30% S5: CUMPLIMIENTO DEL ESTÁNDAR"
+   },
+   {
+    "code": "3",
+    "description": "Cumplimiento intermedio 31-70%"
+   },
+   {
+    "code": "4",
+    "description": "Cumplimiento Alto 71-90%"
+   },
+   {
+    "code": "5",
+    "description": "Cumplimiento Total 91-100%"
+   }
+  ]
+ }
+}

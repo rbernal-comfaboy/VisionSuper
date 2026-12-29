@@ -39,6 +39,14 @@ celery_app.conf.beat_schedule = {
         "task": "monitor_connection_health",
         "schedule": 600.0,
     },
+    "alert-circular-deadlines": {
+        "task": "alert_circular_deadlines",
+        "schedule": crontab(hour=7, minute=30),
+    },
+    "remind-stalled-reports": {
+        "task": "remind_stalled_reports",
+        "schedule": crontab(hour=8, minute=0),
+    },
     # sync-ssf-dimension-catalog (SQL Server EstadisticasSSF) se retiro: el catalogo de
     # dominio ahora se carga directamente desde el texto de la Circular SSF (mas completo y
     # verificado que lo que habia en SQL Server). La tarea sigue existiendo por si se necesita

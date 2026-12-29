@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2, Layers, GitMerge, Search, Table, ShieldCheck, AlertTriangle, Maximize2, Minimize2 } from "lucide-react";
+import { FileUp, Terminal, Database, FileJson, Plus, X, Wand2, Save, Trash2, Layers, GitMerge, Search, Table, ShieldCheck, AlertTriangle, Maximize2, Minimize2, FileSpreadsheet } from "lucide-react";
 import { multiSourceAPI, dataAssistantAPI, regulatorySpecAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ConfirmDialog } from "@/components/connector-ui";
 import SpreadsheetGrid, { type SpreadsheetGridHandle } from "@/components/SpreadsheetGrid";
@@ -312,6 +312,7 @@ export default function SourceLoader({
         reset();
       } else {
         setEditingSourceType(sourceType);
+        setLastSavedAt(Date.now());
       }
       onIngested();
     } catch (e: any) {
@@ -324,6 +325,38 @@ export default function SourceLoader({
 
   const handleSubmitGrid = () => persistGrid(true);
   const handleSaveProgress = () => persistGrid(false);
+
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await multiSourceAPI.downloadTemplateExcel(reportCode);
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `plantilla_${reportCode}.xlsx`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (e: any) {
+      pushToast("err", e?.response?.data?.detail || "Error descargando la plantilla");
+    }
+  };
+
+  // Eje 3, item 23: antes "Guardar avance" solo mostraba un toast que desaparecia a los
+  // segundos -- si el usuario volvia a la hoja mas tarde no tenia forma de saber si de verdad
+  // se habia guardado la ultima vez que escribio algo. Texto en vivo tipo "guardado hace Xs".
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [savedAgoLabel, setSavedAgoLabel] = useState<string>("");
+  useEffect(() => {
+    if (!lastSavedAt) return;
+    const update = () => {
+      const secs = Math.round((Date.now() - lastSavedAt) / 1000);
+      setSavedAgoLabel(
+        secs < 5 ? "Guardado ahora mismo" : secs < 60 ? `Guardado hace ${secs}s` : `Guardado hace ${Math.round(secs / 60)} min`
+      );
+    };
+    update();
+    const interval = setInterval(update, 5000);
+    return () => clearInterval(interval);
+  }, [lastSavedAt]);
 
   const renderSubmitProgress = () => {
     if (!busy) return null;
@@ -603,7 +636,10 @@ export default function SourceLoader({
           pegar/copiar desde Excel (crea filas si hacen falta), ordenar, filtrar, buscar en toda la hoja, insertar/
           eliminar filas por clic derecho, deshacer/rehacer.
         </p>
-        <div className="flex gap-2 shrink-0 ml-2">
+        <div className="flex gap-2 shrink-0 ml-2 items-center">
+          {savedAgoLabel && !busy && (
+            <span className="text-xs text-emerald-600 whitespace-nowrap">{savedAgoLabel}</span>
+          )}
           <button
             onClick={handleSaveProgress}
             disabled={busy}
@@ -778,7 +814,17 @@ export default function SourceLoader({
 
           {mode === "file" && (
             <Field label="Archivo">
-              <input type="file" accept=".xlsx,.xls,.csv,.xml" onChange={(e) => setFile(e.target.files?.[0] || null)} className="block w-full text-sm text-slate-500" />
+              <div className="flex items-center gap-3">
+                <input type="file" accept=".xlsx,.xls,.csv,.xml" onChange={(e) => setFile(e.target.files?.[0] || null)} className="block w-full text-sm text-slate-500" />
+                <button
+                  type="button"
+                  onClick={handleDownloadTemplate}
+                  title="Descarga un Excel en blanco con las mismas columnas y el mismo orden que el reporte -- al subirlo de vuelta se mapea automatico"
+                  className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" /> Descargar plantilla
+                </button>
+              </div>
             </Field>
           )}
 
@@ -920,6 +966,11 @@ export default function SourceLoader({
 
               {loadMode === "aggregate" && (
                 <div className="space-y-2 mb-2">
+                  <p className="text-xs text-violet-700 bg-violet-50 border border-violet-100 rounded-lg p-2">
+                    Ejemplo: si agrupas por &quot;Numero de Identificacion&quot; y sumas &quot;Aporte total mensual&quot;,
+                    un mismo NIT que aparece 3 veces en el archivo original queda en <strong>una sola fila</strong> con
+                    el aporte de las 3 sumado. Sin esto activado, cada fila del archivo entra tal cual (3 filas, no 1).
+                  </p>
                   <div>
                     <p className="text-xs text-slate-500 mb-1">Agrupar por:</p>
                     <div className="flex flex-wrap gap-1.5">

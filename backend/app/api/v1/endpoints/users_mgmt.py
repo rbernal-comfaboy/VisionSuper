@@ -34,7 +34,7 @@ async def create_role(
     result = await db.execute(
         text("""
             INSERT INTO roles (name, description, permissions, module_permissions)
-            VALUES (:name, :desc, :perms::jsonb, :mod_perms::jsonb)
+            VALUES (:name, :desc, CAST(:perms AS JSONB), CAST(:mod_perms AS JSONB))
             RETURNING id, name, description, permissions, module_permissions, created_at
         """),
         {
@@ -100,10 +100,10 @@ async def update_role(
         fields.append("description = :desc")
         params["desc"] = request.description
     if request.permissions is not None:
-        fields.append("permissions = :perms::jsonb")
+        fields.append("permissions = CAST(:perms AS JSONB)")
         params["perms"] = request.permissions
     if request.module_permissions is not None:
-        fields.append("module_permissions = :mod_perms::jsonb")
+        fields.append("module_permissions = CAST(:mod_perms AS JSONB)")
         params["mod_perms"] = request.module_permissions
 
     if not fields:

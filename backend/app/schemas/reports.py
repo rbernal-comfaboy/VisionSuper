@@ -36,6 +36,46 @@ class HomologationCategorySummary(BaseModel):
     active: int
 
 
+class ReferenceTableCreate(BaseModel):
+    category: str
+    table_number: Optional[str] = None
+    title: str
+    kind: str = "validacion"  # "validacion" (lista de codigos validos) | "homologacion" (traduce)
+    anexo_report_code: Optional[str] = None
+    description: Optional[str] = None
+
+
+class ReferenceTableUpdate(BaseModel):
+    table_number: Optional[str] = None
+    title: Optional[str] = None
+    kind: Optional[str] = None
+    anexo_report_code: Optional[str] = None
+    description: Optional[str] = None
+
+
+class ReferenceTableResponse(BaseModel):
+    category: str
+    table_number: Optional[str] = None
+    title: str
+    kind: str
+    anexo_report_code: Optional[str] = None
+    description: Optional[str] = None
+    used_by_fields: List[str] = []
+
+    class Config:
+        from_attributes = True
+
+
+class BulkHomologationItem(BaseModel):
+    source_code: str
+    target_code: str
+    description: Optional[str] = None
+
+
+class BulkHomologationRequest(BaseModel):
+    items: List[BulkHomologationItem]
+
+
 class ReportCreate(BaseModel):
     template_report_id: UUID
     period: str

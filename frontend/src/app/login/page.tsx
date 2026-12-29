@@ -50,8 +50,9 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-900 via-indigo-800 to-slate-900">
       <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-2xl">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-indigo-900">VisionSuper</h1>
-          <p className="text-slate-500 mt-2">Plataforma Enterprise</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="VisionSSF" className="h-16 w-auto object-contain mx-auto mb-3" />
+          <h1 className="text-3xl font-bold text-indigo-900">VisionSSF</h1>
         </div>
 
         {error && (

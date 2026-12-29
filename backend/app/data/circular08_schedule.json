@@ -1,0 +1,4231 @@
+{
+ "2-001A": {
+  "incomplete": false,
+  "group": "DE POBLACIÓN MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 20 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 20
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 741
+ },
+ "2-002A": {
+  "incomplete": false,
+  "group": "DE POBLACIÓN MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 20 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 20
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 741
+ },
+ "2-003A": {
+  "incomplete": false,
+  "group": "DE POBLACIÓN MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 20 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 20
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 741
+ },
+ "2-009A": {
+  "incomplete": false,
+  "group": "DE POBLACIÓN MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 20 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 20
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 741
+ },
+ "2-006A": {
+  "incomplete": false,
+  "group": "ESTADÍSTICO MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 25 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 25
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 752
+ },
+ "2-012B": {
+  "incomplete": false,
+  "group": "ESTADÍSTICO MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 25 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 25
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 752
+ },
+ "2-013B": {
+  "incomplete": false,
+  "group": "ESTADÍSTICO MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 25 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 25
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 752
+ },
+ "2-004A": {
+  "incomplete": false,
+  "group": "ESTADÍSTICO SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Enero 25, Julio 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     1,
+     25
+    ],
+    [
+     7,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 763,
+  "merged_from_group": true
+ },
+ "2-005A": {
+  "incomplete": false,
+  "group": "ESTADÍSTICO SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Enero 25, Julio 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     1,
+     25
+    ],
+    [
+     7,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 763
+ },
+ "2-014A": {
+  "incomplete": false,
+  "group": "ESTADÍSTICO SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Enero 25, Julio 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     1,
+     25
+    ],
+    [
+     7,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 763
+ },
+ "3-024A": {
+  "incomplete": false,
+  "group": "FINANCIERO MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1672
+ },
+ "3-031A": {
+  "incomplete": false,
+  "group": "FINANCIERO MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1672
+ },
+ "3-038A": {
+  "incomplete": false,
+  "group": "FINANCIERO MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1672
+ },
+ "3-037C": {
+  "incomplete": false,
+  "group": "FINANCIERO MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1672
+ },
+ "3-030B": {
+  "incomplete": false,
+  "group": "CUOTA MONETARIA MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 20 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 20
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1694
+ },
+ "3-030C": {
+  "incomplete": false,
+  "group": "CUOTA MONETARIA MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 20 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 20
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 1694
+ },
+ "3-015A": {
+  "incomplete": false,
+  "group": "FINANCIERO TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1707,
+  "merged_from_group": true
+ },
+ "3-016A": {
+  "incomplete": false,
+  "group": "FINANCIERO TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1707,
+  "merged_from_group": true
+ },
+ "3-017A": {
+  "incomplete": false,
+  "group": "FINANCIERO TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1707,
+  "merged_from_group": true
+ },
+ "3-018A": {
+  "incomplete": false,
+  "group": "FINANCIERO TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "las ccf que",
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 1723,
+  "merged_from_group": true
+ },
+ "3-020A": {
+  "incomplete": false,
+  "group": "FINANCIERO TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "las ccf que",
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 1723,
+  "merged_from_group": true
+ },
+ "3-021A": {
+  "incomplete": false,
+  "group": "FINANCIERO TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "las ccf que",
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 1723,
+  "merged_from_group": true
+ },
+ "3-026A": {
+  "incomplete": false,
+  "group": "FINANCIERO TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 1723,
+  "merged_from_group": true
+ },
+ "3-031B": {
+  "incomplete": false,
+  "group": "FINANCIERO TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 1723,
+  "merged_from_group": true
+ },
+ "3-033A": {
+  "incomplete": false,
+  "group": "FINANCIERO SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Febrero 28, Julio 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     7,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1752
+ },
+ "3-034A": {
+  "incomplete": false,
+  "group": "FINANCIERO SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Febrero 28, Julio 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     7,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1752
+ },
+ "3-031C": {
+  "incomplete": false,
+  "group": "FINANCIERO SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Febrero 28, Julio 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     7,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 1752
+ },
+ "3-030A": {
+  "incomplete": false,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Enero 15",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     1,
+     15
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 1775
+ },
+ "3-030D": {
+  "incomplete": false,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Enero 15",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     1,
+     15
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 1775
+ },
+ "3-022A": {
+  "incomplete": false,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Enero 15",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     1,
+     15
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 1775
+ },
+ "3-025A": {
+  "incomplete": false,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Enero 15",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     1,
+     15
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 1775
+ },
+ "3-027A": {
+  "incomplete": false,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 1775
+ },
+ "3-028A": {
+  "incomplete": false,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 1775
+ },
+ "3-029A": {
+  "incomplete": false,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Revisor Fiscal",
+   "Director Administrativo",
+   "Contador"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 1775
+ },
+ "3-032A": {
+  "incomplete": false,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Revisor Fiscal",
+   "Director Administrativo",
+   "Contador"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 1775
+ },
+ "3-035A": {
+  "incomplete": false,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Revisor Fiscal",
+   "Director Administrativo",
+   "Contador"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 1775
+ },
+ "3-036A": {
+  "incomplete": false,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 1775
+ },
+ "3-031D": {
+  "incomplete": true,
+  "group": "FINANCIERO ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Dia 28 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 28
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 1775
+ },
+ "4-088A": {
+  "incomplete": false,
+  "group": "GESTIÓN OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2285
+ },
+ "4-088B": {
+  "incomplete": false,
+  "group": "GESTIÓN OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2285
+ },
+ "4-087J": {
+  "incomplete": false,
+  "group": "GESTIÓN OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2285
+ },
+ "4-065A": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2301
+ },
+ "4-071A": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2301
+ },
+ "4-072A": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2301
+ },
+ "4-072B": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2301
+ },
+ "4-087A": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2301
+ },
+ "4-095A": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2301
+ },
+ "4-096A": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2301
+ },
+ "4-099A": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2301
+ },
+ "4-103A": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2301
+ },
+ "4-104B": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2301
+ },
+ "4-104C": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2330
+ },
+ "4-104D": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2330
+ },
+ "4-087H": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2330
+ },
+ "4-099D": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2330
+ },
+ "4-099E": {
+  "incomplete": false,
+  "group": "GESTIÓN TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 28, Abril 30, Julio 31, Octubre 31",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ],
+    [
+     4,
+     30
+    ],
+    [
+     7,
+     31
+    ],
+    [
+     10,
+     31
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2330
+ },
+ "4-060A": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2343
+ },
+ "4-061A": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2343
+ },
+ "4-062A": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2343
+ },
+ "4-105A": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2343
+ },
+ "4-106A": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2343
+ },
+ "4-087B": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2343
+ },
+ "4-087C": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2343
+ },
+ "4-087D": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2343
+ },
+ "4-087E": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2343
+ },
+ "4-087F": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2343
+ },
+ "4-087G": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2343
+ },
+ "4-099B": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 2377
+ },
+ "4-099C": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 2377
+ },
+ "4-087I": {
+  "incomplete": false,
+  "group": "GESTION ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 2377
+ },
+ "4-063A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2388
+ },
+ "4-066A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2388
+ },
+ "4-070A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 2388
+ },
+ "4-089A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2388
+ },
+ "4-090A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2388
+ },
+ "4-100A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2388
+ },
+ "4-102A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2388
+ },
+ "4-109A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2388
+ },
+ "4-110A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2388
+ },
+ "4-111A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 2431
+ },
+ "4-112A": {
+  "incomplete": false,
+  "group": "INVERSIÓN ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 2431
+ },
+ "4-091A": {
+  "incomplete": false,
+  "group": "GESTIÓN OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2439
+ },
+ "4-092A": {
+  "incomplete": false,
+  "group": "GESTIÓN OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2439
+ },
+ "4-093A": {
+  "incomplete": false,
+  "group": "GESTIÓN OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2439
+ },
+ "4-107A": {
+  "incomplete": false,
+  "group": "GESTIÓN OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2439
+ },
+ "4-108A": {
+  "incomplete": false,
+  "group": "GESTIÓN OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": true,
+  "source_line": 2439
+ },
+ "5-183A": {
+  "incomplete": false,
+  "group": "FONIÑEZ TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 25, Abril 25, Julio 25, Octubre 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     7,
+     25
+    ],
+    [
+     10,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3746
+ },
+ "5-184A": {
+  "incomplete": false,
+  "group": "FONIÑEZ TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 25, Abril 25, Julio 25, Octubre 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     7,
+     25
+    ],
+    [
+     10,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3746
+ },
+ "5-185A": {
+  "incomplete": false,
+  "group": "FONIÑEZ TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 25, Abril 25, Julio 25, Octubre 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     7,
+     25
+    ],
+    [
+     10,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Contador",
+   "Revisor Fiscal",
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3746
+ },
+ "5-185B": {
+  "incomplete": false,
+  "group": "FONIÑEZ TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 25, Abril 25, Julio 25, Octubre 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     7,
+     25
+    ],
+    [
+     10,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Contador",
+   "Revisor Fiscal",
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3746
+ },
+ "5-186A": {
+  "incomplete": false,
+  "group": "FONIÑEZ TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 25, Abril 25, Julio 25, Octubre 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     7,
+     25
+    ],
+    [
+     10,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Contador",
+   "Revisor Fiscal",
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3746
+ },
+ "5-186B": {
+  "incomplete": false,
+  "group": "FONIÑEZ TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 25, Abril 25, Julio 25, Octubre 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     7,
+     25
+    ],
+    [
+     10,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3746
+ },
+ "5-186D": {
+  "incomplete": false,
+  "group": "FONIÑEZ TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 25, Abril 25, Julio 25, Octubre 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     7,
+     25
+    ],
+    [
+     10,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3746
+ },
+ "5-187A": {
+  "incomplete": false,
+  "group": "FONIÑEZ TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 25, Abril 25, Julio 25, Octubre 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     7,
+     25
+    ],
+    [
+     10,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3746
+ },
+ "5-186C": {
+  "incomplete": false,
+  "group": "FONIÑEZ SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Febrero 25, Julio 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     7,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3790
+ },
+ "5-186E": {
+  "incomplete": false,
+  "group": "FONIÑEZ SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Febrero 25, Julio 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     7,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3790
+ },
+ "5-186F": {
+  "incomplete": false,
+  "group": "FONIÑEZ SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Febrero 25, Julio 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     7,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Revisor Fiscal",
+   "Contador",
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3790
+ },
+ "5-199B": {
+  "incomplete": false,
+  "group": "FONIÑEZ SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Febrero 25, Julio 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     7,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Revisor Fiscal",
+   "Contador",
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3790
+ },
+ "5-199C": {
+  "incomplete": false,
+  "group": "FONIÑEZ SEMESTRAL",
+  "periodicity": "semestral",
+  "deadline_text": "Febrero 25, Julio 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     7,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Revisor Fiscal",
+   "Contador",
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3790
+ },
+ "5-188A": {
+  "incomplete": false,
+  "group": "FONIÑEZ OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3823
+ },
+ "5-199A": {
+  "incomplete": false,
+  "group": "FONIÑEZ OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3823
+ },
+ "5-086G": {
+  "incomplete": false,
+  "group": "FONIÑEZ OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3823
+ },
+ "5-172A": {
+  "incomplete": false,
+  "group": "FONIÑEZ ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3836
+ },
+ "5-172B": {
+  "incomplete": false,
+  "group": "FONIÑEZ ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3836
+ },
+ "5-173A": {
+  "incomplete": false,
+  "group": "FONIÑEZ ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3836
+ },
+ "5-173B": {
+  "incomplete": false,
+  "group": "FONIÑEZ ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 3856
+ },
+ "5-197A": {
+  "incomplete": false,
+  "group": "FONIÑEZ ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 3856
+ },
+ "5-198A": {
+  "incomplete": false,
+  "group": "FONIÑEZ ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 3856
+ },
+ "5-087J": {
+  "incomplete": false,
+  "group": "FONIÑEZ ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 3856
+ },
+ "5-087K": {
+  "incomplete": false,
+  "group": "FONIÑEZ ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 3856
+ },
+ "5-087Q": {
+  "incomplete": false,
+  "group": "FONIÑEZ ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 3856
+ },
+ "5-281A": {
+  "incomplete": false,
+  "group": "LEY 115 ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4858
+ },
+ "5-282B": {
+  "incomplete": false,
+  "group": "LEY 115 ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4858
+ },
+ "5-282C": {
+  "incomplete": false,
+  "group": "LEY 115 MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 25 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 25
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4841
+ },
+ "5-274A": {
+  "incomplete": false,
+  "group": "LEY 115 ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 28",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     28
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4858
+ },
+ "5-376A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo",
+   "Revisor Fiscal",
+   "Contador"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-376B": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo",
+   "Revisor Fiscal",
+   "Contador"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-377A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo",
+   "Revisor Fiscal",
+   "Contador"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-378A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo",
+   "Revisor Fiscal",
+   "Contador"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-379A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo",
+   "Revisor Fiscal",
+   "Contador"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-380A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo",
+   "Revisor Fiscal",
+   "Contador"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-381A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo",
+   "Revisor Fiscal",
+   "Contador"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-395A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-396A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-397A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-311A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-399A": {
+  "incomplete": false,
+  "group": "MENSUALES",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 22 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 22
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 4973
+ },
+ "5-310A": {
+  "incomplete": false,
+  "group": "ANUALES",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 22",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     22
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las cajas",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 5007
+ },
+ "5-390A": {
+  "incomplete": false,
+  "group": "ANUALES",
+  "periodicity": "anual",
+  "deadline_text": "Febrero 22",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     22
+    ]
+   ]
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 5014
+ },
+ "5-432A": {
+  "incomplete": false,
+  "group": "FOVIS OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 5650
+ },
+ "5-433A": {
+  "incomplete": false,
+  "group": "FOVIS OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 5650
+ },
+ "5-433B": {
+  "incomplete": false,
+  "group": "FOVIS OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 5650
+ },
+ "5-445A": {
+  "incomplete": false,
+  "group": "FOVIS MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 15 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 15
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "las ccf que",
+  "applies_all": false,
+  "pdf": true,
+  "source_line": 5606
+ },
+ "5-446A": {
+  "incomplete": false,
+  "group": "FOVIS MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": "Dia 15 del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 15
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "las ccf que",
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 5606
+ },
+ "5-436A": {
+  "incomplete": false,
+  "group": "FOVIS TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 25, Abril 25, Julio 25, Octubre 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     7,
+     25
+    ],
+    [
+     10,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "las ccf que",
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 5632
+ },
+ "5-441A": {
+  "incomplete": false,
+  "group": "FOVIS TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": "Febrero 25, Abril 25, Julio 25, Octubre 25",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     2,
+     25
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     7,
+     25
+    ],
+    [
+     10,
+     25
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo",
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": "las ccf que",
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 5632
+ },
+ "5-435C": {
+  "incomplete": false,
+  "group": "FOVIS OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "las ccf que",
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 5642
+ },
+ "5-435D": {
+  "incomplete": false,
+  "group": "FOVIS OCASIONAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Contador",
+   "Revisor Fiscal"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 5650
+ },
+ "S-001A": {
+  "incomplete": false,
+  "group": "DE LA SEGURIDAD DE LA INFORMACIÓN",
+  "periodicity": "semestral",
+  "deadline_text": "Junio 20, Diciembre 20",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     6,
+     20
+    ],
+    [
+     12,
+     20
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6305
+ },
+ "S-001B": {
+  "incomplete": false,
+  "group": "DE LA SEGURIDAD DE LA INFORMACIÓN",
+  "periodicity": "semestral",
+  "deadline_text": "Junio 20, Diciembre 20",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     6,
+     20
+    ],
+    [
+     12,
+     20
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6305
+ },
+ "S-002A": {
+  "incomplete": false,
+  "group": "DE LA SEGURIDAD DE LA INFORMACIÓN",
+  "periodicity": "semestral",
+  "deadline_text": "Junio 20, Diciembre 20",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     6,
+     20
+    ],
+    [
+     12,
+     20
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6305
+ },
+ "S-002B": {
+  "incomplete": false,
+  "group": "DE LA SEGURIDAD DE LA INFORMACIÓN",
+  "periodicity": "semestral",
+  "deadline_text": "Junio 20, Diciembre 20",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     6,
+     20
+    ],
+    [
+     12,
+     20
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6305
+ },
+ "S-003A": {
+  "incomplete": false,
+  "group": "DE LA SEGURIDAD DE LA INFORMACIÓN",
+  "periodicity": "semestral",
+  "deadline_text": "Junio 20, Diciembre 20",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     6,
+     20
+    ],
+    [
+     12,
+     20
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6305
+ },
+ "S-003B": {
+  "incomplete": false,
+  "group": "DE LA SEGURIDAD DE LA INFORMACIÓN",
+  "periodicity": "semestral",
+  "deadline_text": "Junio 20, Diciembre 20",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     6,
+     20
+    ],
+    [
+     12,
+     20
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6305
+ },
+ "S-004A": {
+  "incomplete": false,
+  "group": "DE LA SEGURIDAD DE LA INFORMACIÓN",
+  "periodicity": "semestral",
+  "deadline_text": "Junio 20, Diciembre 20",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     6,
+     20
+    ],
+    [
+     12,
+     20
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6305
+ },
+ "S-004B": {
+  "incomplete": false,
+  "group": "DE LA SEGURIDAD DE LA INFORMACIÓN",
+  "periodicity": "semestral",
+  "deadline_text": "Junio 20, Diciembre 20",
+  "deadline_rule": {
+   "type": "dates",
+   "dates": [
+    [
+     6,
+     20
+    ],
+    [
+     12,
+     20
+    ]
+   ]
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6305
+ },
+ "7-001A": {
+  "incomplete": false,
+  "group": "DE CAJAS DE COMPENSACIÓN FAMILIAR",
+  "periodicity": "mensual",
+  "deadline_text": "Ultimo dia del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 31
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6546
+ },
+ "7-002A": {
+  "incomplete": false,
+  "group": "DE CAJAS DE COMPENSACIÓN FAMILIAR",
+  "periodicity": "mensual",
+  "deadline_text": "Ultimo dia del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 31
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6546
+ },
+ "P-001A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6738
+ },
+ "P-002A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6746
+ },
+ "P-003A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6746
+ },
+ "P-004C": {
+  "incomplete": false,
+  "group": "DE PROYECTOS MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6746
+ },
+ "P-005A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6746
+ },
+ "P-011A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6746
+ },
+ "P-011B": {
+  "incomplete": true,
+  "group": "DE PROYECTOS ANUAL",
+  "periodicity": "anual",
+  "deadline_text": "Ultimo dia del mes",
+  "deadline_rule": {
+   "type": "monthly",
+   "day": 31
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 6765
+ },
+ "P-012A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6772
+ },
+ "P-013A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS DE INFRAESTRUCTURA MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6779
+ },
+ "P-014A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS DE INFRAESTRUCTURA MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6779
+ },
+ "P-023A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS DE FONDOS DE CRÉDITO MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6790
+ },
+ "P-024A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS DE FONDOS DE CRÉDITO MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6790
+ },
+ "P-025A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS DE FONDOS DE CRÉDITO MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6790
+ },
+ "P-026A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA ARRENDAMIENTO DE BIENES INMUEBLES MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6801
+ },
+ "P-027A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA ARRENDAMIENTO DE BIENES INMUEBLES MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6801
+ },
+ "P-031A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA COMODATO DE BIENES INMUEBLES MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6811
+ },
+ "P-032A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA COMODATO DE BIENES INMUEBLES MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6811
+ },
+ "P-034A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA COMPRAS DE BIENES INMUEBLES MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6822
+ },
+ "P-035A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA COMPRAS DE BIENES INMUEBLES MENSUAL",
+  "periodicity": "mensual",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6822
+ },
+ "P-040A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA PERMUTAS DE BIENES INMUEBLES MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6834
+ },
+ "P-041A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA PERMUTAS DE BIENES INMUEBLES MENSUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6834
+ },
+ "P-050A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA NEGOCIACIÓN DE ACCIONES, CUOTAS Y PARTES DE INTERÉS SOCIAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6849
+ },
+ "P-051A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA NEGOCIACIÓN DE ACCIONES, CUOTAS Y PARTES DE INTERÉS SOCIAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6849
+ },
+ "P-055A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA CAPITALIZACIONES",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6861
+ },
+ "P-056A": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA CAPITALIZACIONES",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 6861
+ },
+ "P-001F": {
+  "incomplete": false,
+  "group": "PRINCIPAL DE PROYECTOS FOVIS ANUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8426
+ },
+ "P-002F": {
+  "incomplete": false,
+  "group": "GENERALES DE PROYECTOS FOVIS ANUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8437
+ },
+ "P-005F": {
+  "incomplete": false,
+  "group": "GENERALES DE PROYECTOS FOVIS ANUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8437
+ },
+ "P-011F": {
+  "incomplete": false,
+  "group": "GENERALES DE PROYECTOS FOVIS ANUAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8437
+ },
+ "P-012F": {
+  "incomplete": false,
+  "group": "DE SEGUIMIENTO DEL PROYECTO FOVIS TRIMESTRAL",
+  "periodicity": "trimestral",
+  "deadline_text": null,
+  "deadline_rule": null,
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8448
+ },
+ "P-014F": {
+  "incomplete": false,
+  "group": "PARA LA ADQUISICIÓN Y DESARROLLO DE PROYECTOS DE VIVIENDA DE INTERÉS SOCIAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8456
+ },
+ "P-015F": {
+  "incomplete": false,
+  "group": "PARA LA ADQUISICIÓN Y DESARROLLO DE PROYECTOS DE VIVIENDA DE INTERÉS SOCIAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8456
+ },
+ "P-022F": {
+  "incomplete": false,
+  "group": "PARA LA ADQUISICIÓN Y DESARROLLO DE PROYECTOS DE VIVIENDA DE INTERÉS SOCIAL",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8456
+ },
+ "P-023F": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA EL OTORGAMIENTO DE CRÉDITOS HIPOTECARIOS Y",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8500
+ },
+ "P-024F": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA EL OTORGAMIENTO DE CRÉDITOS HIPOTECARIOS Y",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8500
+ },
+ "P-028F": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA EL OTORGAMIENTO DE FINANCIACIÓN",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8530
+ },
+ "P-029F": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA EL OTORGAMIENTO DE FINANCIACIÓN",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8530
+ },
+ "P-030F": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA EL OTORGAMIENTO DE FINANCIACIÓN",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [],
+  "obligation": null,
+  "applies_all": false,
+  "pdf": false,
+  "source_line": 8558
+ },
+ "P-039F": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA PARA LA ADQUISICIÓN DE LOTES PARA ADELANTAR PROYECTOS DE",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8572
+ },
+ "P-040F": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA PARA LA ADQUISICIÓN DE LOTES PARA ADELANTAR PROYECTOS DE",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8572
+ },
+ "P-049F": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA DESTINAR RECURSOS EN PROGRAMAS",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8588
+ },
+ "P-050F": {
+  "incomplete": false,
+  "group": "DE PROYECTOS DE ASPECTOS ESPECÍFICOS PARA DESTINAR RECURSOS EN PROGRAMAS",
+  "periodicity": "ocasional",
+  "deadline_text": "Cuando suceda",
+  "deadline_rule": {
+   "type": "event"
+  },
+  "signers": [
+   "Director Administrativo"
+  ],
+  "obligation": "todas las ccf",
+  "applies_all": true,
+  "pdf": false,
+  "source_line": 8588
+ }
+}

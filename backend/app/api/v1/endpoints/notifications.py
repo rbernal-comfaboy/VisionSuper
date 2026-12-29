@@ -65,6 +65,88 @@ async def get_config(
     )
 
 
+@router.get("/mine")
+async def list_my_notifications(
+    limit: int = 30,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Bandeja de notificaciones dentro de la app (Eje 2, #13) -- reutiliza notification_logs
+    con notification_type='app' en vez de requerir una tabla nueva."""
+    result = await db.execute(
+        text("""
+            SELECT id, report_id, subject, body, is_read, created_at
+            FROM notification_logs
+            WHERE notification_type = 'app' AND user_id = :uid
+            ORDER BY created_at DESC
+            LIMIT :limit
+        """),
+        {"uid": str(current_user.id), "limit": limit},
+    )
+    rows = result.fetchall()
+    return {
+        "notifications": [
+            {
+                "id": str(r[0]),
+                "report_id": str(r[1]) if r[1] else None,
+                "subject": r[2],
+                "body": r[3],
+                "is_read": r[4],
+                "created_at": r[5].isoformat() if r[5] else None,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/mine/unread-count")
+async def count_unread_notifications(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        text(
+            "SELECT count(*) FROM notification_logs "
+            "WHERE notification_type = 'app' AND user_id = :uid AND is_read = false"
+        ),
+        {"uid": str(current_user.id)},
+    )
+    return {"unread": result.scalar_one()}
+
+
+@router.post("/mine/{notification_id}/read")
+async def mark_notification_read(
+    notification_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    await db.execute(
+        text(
+            "UPDATE notification_logs SET is_read = true "
+            "WHERE id = :id AND user_id = :uid"
+        ),
+        {"id": notification_id, "uid": str(current_user.id)},
+    )
+    await db.commit()
+    return {"status": "ok"}
+
+
+@router.post("/mine/read-all")
+async def mark_all_notifications_read(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    await db.execute(
+        text(
+            "UPDATE notification_logs SET is_read = true "
+            "WHERE notification_type = 'app' AND user_id = :uid AND is_read = false"
+        ),
+        {"uid": str(current_user.id)},
+    )
+    await db.commit()
+    return {"status": "ok"}
+
+
 @router.put("/config/{config_type}", response_model=NotificationConfigResponse)
 async def save_config(
     config_type: str,
@@ -75,9 +157,9 @@ async def save_config(
     result = await db.execute(
         text("""
             INSERT INTO notification_configs (type, config, is_active)
-            VALUES (:type, :config::jsonb, :active)
+            VALUES (:type, CAST(:config AS JSONB), :active)
             ON CONFLICT (type)
-            DO UPDATE SET config = :config::jsonb, is_active = :active, updated_at = now()
+            DO UPDATE SET config = CAST(:config AS JSONB), is_active = :active, updated_at = now()
             RETURNING id, type, config, is_active, created_at, updated_at
         """),
         {"type": config_type, "config": request.config, "active": request.is_active},

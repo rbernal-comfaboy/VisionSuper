@@ -1,35 +1,54 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Database, Plus, Trash2, Search, RotateCcw, X } from "lucide-react";
+import { Database, Plus, Trash2, Search, RotateCcw, X, AlertTriangle, Download, ClipboardPaste, Link2 } from "lucide-react";
 import { homologationAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ErrorBanner, ToastStack, type Toast } from "@/components/connector-ui";
 
+const KIND_LABELS: Record<string, string> = {
+  validacion: "Lista de validez",
+  homologacion: "Homologacion (traduce)",
+};
+
 function NewCategoryModal({ onClose, onCreated }: { onClose: () => void; onCreated: (kind: "ok" | "err", text: string) => void }) {
   const [category, setCategory] = useState("");
+  const [title, setTitle] = useState("");
+  const [tableNumber, setTableNumber] = useState("");
+  const [kind, setKind] = useState<"validacion" | "homologacion">("validacion");
   const [sourceCode, setSourceCode] = useState("");
+  const [targetCode, setTargetCode] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const handleCreate = async () => {
-    if (!category.trim() || !sourceCode.trim() || !description.trim()) {
-      setError("Completa categoria, codigo y descripcion");
+    if (!category.trim() || !title.trim() || !sourceCode.trim() || !description.trim()) {
+      setError("Completa categoria, titulo, codigo y descripcion");
       return;
     }
     setSaving(true);
     setError("");
+    const normalizedCategory = category.trim().toUpperCase().replace(/\s+/g, "_");
     try {
+      // Eje 5, T2: la tabla de referencia (metadata: a que tabla numerada del anexo
+      // corresponde, si es lista de validez u homologacion) se crea junto con su primer
+      // codigo -- antes una "categoria" era solo un string libre sin ningun contexto.
+      await homologationAPI.createReferenceTable({
+        category: normalizedCategory,
+        title: title.trim(),
+        table_number: tableNumber.trim() || null,
+        kind,
+      });
       await homologationAPI.create({
-        category: category.trim().toUpperCase().replace(/\s+/g, "_"),
+        category: normalizedCategory,
         source_code: sourceCode.trim(),
-        target_code: sourceCode.trim(),
+        target_code: kind === "homologacion" ? (targetCode.trim() || sourceCode.trim()) : sourceCode.trim(),
         description: description.trim(),
       });
-      onCreated("ok", `Categoria '${category}' creada con el primer codigo`);
+      onCreated("ok", `Tabla '${title}' (${normalizedCategory}) creada con el primer codigo`);
       onClose();
     } catch (e: any) {
-      setError(e?.response?.data?.detail || "Error creando la categoria");
+      setError(e?.response?.data?.detail || "Error creando la tabla");
     } finally {
       setSaving(false);
     }
@@ -37,23 +56,40 @@ function NewCategoryModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
   return (
     <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-white rounded-xl shadow-lg w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white rounded-xl shadow-lg w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
         <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="font-semibold text-slate-800">Nueva tabla de dominio</h2>
+          <h2 className="font-semibold text-slate-800">Nueva tabla de referencia</h2>
           <button onClick={onClose}><X className="w-4 h-4 text-slate-400" /></button>
         </div>
         <div className="p-4 space-y-3">
           <ErrorBanner error={error} />
-          <Field label="Nombre de la categoria">
-            <input className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="ej. TABLA_200_MI_TABLA" />
-          </Field>
-          <p className="text-xs text-slate-500">
-            Se crea con su primer código. Después puedes agregar más códigos desde la pantalla principal.
-          </p>
           <div className="grid grid-cols-2 gap-3">
+            <Field label="Nombre interno (categoria)">
+              <input className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="ej. TABLA_200_MI_TABLA" />
+            </Field>
+            <Field label="N° de tabla en el anexo (opcional)">
+              <input className={inputCls} value={tableNumber} onChange={(e) => setTableNumber(e.target.value)} placeholder="ej. Tabla 4" />
+            </Field>
+          </div>
+          <Field label="Titulo (lo que ve el administrador)">
+            <input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="ej. Tipo de Identificacion" />
+          </Field>
+          <Field label="Tipo de tabla">
+            <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as any)}>
+              <option value="validacion">Lista de validez — solo exige que el codigo exista (ej. DIVIPOLA)</option>
+              <option value="homologacion">Homologacion — traduce un codigo a otro (ej. CIIU: 0111 → A0111)</option>
+            </select>
+          </Field>
+          <p className="text-xs text-slate-500">Se crea con su primer código. Después puedes agregar más desde la pantalla principal.</p>
+          <div className={`grid gap-3 ${kind === "homologacion" ? "grid-cols-3" : "grid-cols-2"}`}>
             <Field label="Código">
               <input className={inputCls} value={sourceCode} onChange={(e) => setSourceCode(e.target.value)} placeholder="1" />
             </Field>
+            {kind === "homologacion" && (
+              <Field label="Código destino">
+                <input className={inputCls} value={targetCode} onChange={(e) => setTargetCode(e.target.value)} placeholder="A0111" />
+              </Field>
+            )}
             <Field label="Descripción">
               <input className={inputCls} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Nombre del valor" />
             </Field>
@@ -76,23 +112,93 @@ function NewCategoryModal({ onClose, onCreated }: { onClose: () => void; onCreat
   );
 }
 
+function BulkPasteModal({ category, onClose, onDone }: { category: string; onClose: () => void; onDone: (kind: "ok" | "err", text: string) => void }) {
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleImport = async () => {
+    const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 0) {
+      setError("Pega al menos una linea");
+      return;
+    }
+    const items = lines.map((line) => {
+      const parts = line.split(/\t|\|/).map((p) => p.trim());
+      return { source_code: parts[0], target_code: parts[1] || parts[0], description: parts[2] || parts[1] || "" };
+    }).filter((it) => it.source_code);
+    setSaving(true);
+    setError("");
+    try {
+      const res = await homologationAPI.bulkCreate(category, items);
+      onDone("ok", `${res.data.length} codigo(s) nuevo(s) agregado(s) a '${category}' (los repetidos se ignoraron)`);
+      onClose();
+    } catch (e: any) {
+      setError(e?.response?.data?.detail || "Error importando los codigos");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-lg w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
+        <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 className="font-semibold text-slate-800 flex items-center gap-2">
+            <ClipboardPaste className="w-4 h-4" /> Pegar varios códigos — {category}
+          </h2>
+          <button onClick={onClose}><X className="w-4 h-4 text-slate-400" /></button>
+        </div>
+        <div className="p-4 space-y-2">
+          <ErrorBanner error={error} />
+          <p className="text-xs text-slate-500">
+            Una fila por línea: <code>codigo [tab o |] descripcion</code>, o <code>codigo [tab o |] codigo_destino [tab o |] descripcion</code>
+            si la tabla es de homologación. Útil para pegar directo desde el anexo técnico (ej. Tabla 15 con 44 filas).
+          </p>
+          <textarea
+            className={inputCls + " font-mono text-xs"}
+            rows={10}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={"1\tCedula de Ciudadania\n2\tTarjeta de Identidad\n..."}
+          />
+        </div>
+        <div className="p-4 border-t border-slate-200 flex justify-end gap-2">
+          <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50">
+            Cancelar
+          </button>
+          <button
+            onClick={handleImport}
+            disabled={saving}
+            className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-2"
+          >
+            {saving && <Spinner />} Importar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ValueRow({
   value,
+  isHomologacion,
   onChanged,
 }: {
   value: any;
+  isHomologacion: boolean;
   onChanged: (kind: "ok" | "err", text: string) => void;
 }) {
   const [local, setLocal] = useState(value);
   const [saving, setSaving] = useState(false);
-  const dirty = local.source_code !== value.source_code || local.description !== value.description;
+  const dirty = local.source_code !== value.source_code || local.target_code !== value.target_code || local.description !== value.description;
 
   const handleSave = async () => {
     setSaving(true);
     try {
       await homologationAPI.update(value.id, {
         source_code: local.source_code,
-        target_code: local.source_code,
+        target_code: isHomologacion ? local.target_code : local.source_code,
         description: local.description,
       });
       onChanged("ok", `Código '${local.source_code}' actualizado`);
@@ -122,6 +228,11 @@ function ValueRow({
       <td className="px-2 py-1.5 w-24">
         <input className={inputCls + " text-xs py-1"} value={local.source_code} onChange={(e) => setLocal({ ...local, source_code: e.target.value })} disabled={!value.is_active} />
       </td>
+      {isHomologacion && (
+        <td className="px-2 py-1.5 w-24">
+          <input className={inputCls + " text-xs py-1"} value={local.target_code} onChange={(e) => setLocal({ ...local, target_code: e.target.value })} disabled={!value.is_active} />
+        </td>
+      )}
       <td className="px-2 py-1.5">
         <input className={inputCls + " text-xs py-1"} value={local.description || ""} onChange={(e) => setLocal({ ...local, description: e.target.value })} disabled={!value.is_active} />
       </td>
@@ -141,6 +252,8 @@ function ValueRow({
 
 export default function DomainCatalogPage() {
   const [categories, setCategories] = useState<any[]>([]);
+  const [refTables, setRefTables] = useState<Record<string, any>>({});
+  const [duplicates, setDuplicates] = useState<any[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -148,11 +261,13 @@ export default function DomainCatalogPage() {
   const [loadingValues, setLoadingValues] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
   const [showNewCategory, setShowNewCategory] = useState(false);
+  const [showBulkPaste, setShowBulkPaste] = useState(false);
   const [error, setError] = useState("");
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
 
   const [newCode, setNewCode] = useState("");
+  const [newTargetCode, setNewTargetCode] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [addingValue, setAddingValue] = useState(false);
 
@@ -165,8 +280,16 @@ export default function DomainCatalogPage() {
   const refreshCategories = async () => {
     setLoadingCategories(true);
     try {
-      const res = await homologationAPI.categoriesSummary();
-      setCategories(res.data || []);
+      const [summaryRes, refRes, dupRes] = await Promise.all([
+        homologationAPI.categoriesSummary(),
+        homologationAPI.referenceTables().catch(() => ({ data: [] })),
+        homologationAPI.duplicates().catch(() => ({ data: { duplicates: [] } })),
+      ]);
+      setCategories(summaryRes.data || []);
+      const byCategory: Record<string, any> = {};
+      (refRes.data || []).forEach((r: any) => { byCategory[r.category] = r; });
+      setRefTables(byCategory);
+      setDuplicates(dupRes.data?.duplicates || []);
     } catch (e: any) {
       setError(e?.response?.data?.detail || "Error cargando categorias");
     } finally {
@@ -197,9 +320,17 @@ export default function DomainCatalogPage() {
   }, [selected, showInactive]);
 
   const filteredCategories = useMemo(
-    () => categories.filter((c) => c.category.toLowerCase().includes(search.toLowerCase())),
-    [categories, search]
+    () =>
+      categories.filter((c) => {
+        const title = refTables[c.category]?.title || "";
+        const needle = search.toLowerCase();
+        return c.category.toLowerCase().includes(needle) || title.toLowerCase().includes(needle);
+      }),
+    [categories, refTables, search]
   );
+
+  const selectedMeta = selected ? refTables[selected] : null;
+  const isHomologacion = selectedMeta?.kind === "homologacion";
 
   const handleAddValue = async () => {
     if (!selected || !newCode.trim() || !newDesc.trim()) {
@@ -211,11 +342,12 @@ export default function DomainCatalogPage() {
       await homologationAPI.create({
         category: selected,
         source_code: newCode.trim(),
-        target_code: newCode.trim(),
+        target_code: isHomologacion ? (newTargetCode.trim() || newCode.trim()) : newCode.trim(),
         description: newDesc.trim(),
       });
       pushToast("ok", `Código '${newCode}' agregado a '${selected}'`);
       setNewCode("");
+      setNewTargetCode("");
       setNewDesc("");
       refreshValues();
       refreshCategories();
@@ -225,6 +357,23 @@ export default function DomainCatalogPage() {
       setAddingValue(false);
     }
   };
+
+  const handleExportCsv = async () => {
+    if (!selected) return;
+    try {
+      const res = await homologationAPI.exportCsv(selected);
+      const url = URL.createObjectURL(new Blob([res.data], { type: "text/csv" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${selected}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      pushToast("err", "Error exportando el CSV");
+    }
+  };
+
+  const relevantDuplicates = duplicates.filter((d) => d.category_a === selected || d.category_b === selected);
 
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-6">
@@ -248,6 +397,24 @@ export default function DomainCatalogPage() {
 
       <ErrorBanner error={error} onRetry={refreshCategories} />
 
+      {duplicates.length > 0 && !selected && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
+          <p className="font-semibold flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> {duplicates.length} posible(s) tabla(s) duplicada(s)</p>
+          <p className="mt-1">
+            Tienen varias descripciones iguales con códigos distintos — asi se detectó que &apos;TIPO_DOC&apos; y &apos;TABLA_4_TIPO_IDENTIFICACION&apos; representaban lo mismo.
+            {" "}Revisa:{" "}
+            {duplicates.slice(0, 5).map((d, i) => (
+              <span key={i}>
+                <button onClick={() => setSelected(d.category_a)} className="underline hover:text-amber-900">{d.category_a}</button>
+                {" vs "}
+                <button onClick={() => setSelected(d.category_b)} className="underline hover:text-amber-900">{d.category_b}</button>
+                {" "}({d.overlap_pct}%){i < Math.min(4, duplicates.length - 1) ? ", " : ""}
+              </span>
+            ))}
+          </p>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden lg:col-span-1">
           <div className="p-3 border-b border-slate-200">
@@ -267,18 +434,26 @@ export default function DomainCatalogPage() {
             ) : filteredCategories.length === 0 ? (
               <p className="text-sm text-slate-400 text-center py-8">Sin resultados.</p>
             ) : (
-              filteredCategories.map((c) => (
-                <button
-                  key={c.category}
-                  onClick={() => setSelected(c.category)}
-                  className={`w-full flex items-center justify-between px-4 py-2.5 text-left text-sm border-b border-slate-50 hover:bg-slate-50 ${
-                    selected === c.category ? "bg-indigo-50 text-indigo-700" : "text-slate-700"
-                  }`}
-                >
-                  <span className="truncate">{c.category}</span>
-                  <span className="text-xs text-slate-400 shrink-0 ml-2">{c.active}/{c.total}</span>
-                </button>
-              ))
+              filteredCategories.map((c) => {
+                const meta = refTables[c.category];
+                return (
+                  <button
+                    key={c.category}
+                    onClick={() => setSelected(c.category)}
+                    className={`w-full flex items-center justify-between px-4 py-2.5 text-left text-sm border-b border-slate-50 hover:bg-slate-50 ${
+                      selected === c.category ? "bg-indigo-50 text-indigo-700" : "text-slate-700"
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{meta?.title || c.category}</span>
+                      <span className="block truncate text-[11px] text-slate-400">
+                        {meta?.table_number ? `${meta.table_number} · ` : ""}{c.category}
+                      </span>
+                    </span>
+                    <span className="text-xs text-slate-400 shrink-0 ml-2">{c.active}/{c.total}</span>
+                  </button>
+                );
+              })
             )}
           </div>
         </div>
@@ -290,11 +465,57 @@ export default function DomainCatalogPage() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold text-slate-800">{selected}</h3>
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <h3 className="font-semibold text-slate-800">{selectedMeta?.title || selected}</h3>
+                  <p className="text-xs text-slate-400">
+                    {selectedMeta?.table_number ? `${selectedMeta.table_number} · ` : ""}{selected}
+                    {selectedMeta?.anexo_report_code ? ` · especifica de ${selectedMeta.anexo_report_code}` : ""}
+                  </p>
+                </div>
+                <span className={`shrink-0 text-[11px] px-2 py-1 rounded-full font-medium ${isHomologacion ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-600"}`}>
+                  {KIND_LABELS[selectedMeta?.kind] || "Lista de validez"}
+                </span>
+              </div>
+
+              {selectedMeta?.used_by_fields?.length > 0 && (
+                <p className="text-xs text-slate-500 mb-3 flex items-start gap-1.5">
+                  <Link2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  Usada por: {selectedMeta.used_by_fields.join(", ")}
+                </p>
+              )}
+              {selectedMeta && !selectedMeta.used_by_fields?.length && (
+                <p className="text-xs text-amber-600 mb-3">Ningún campo del catálogo regulatorio usa esta tabla todavía.</p>
+              )}
+
+              {relevantDuplicates.length > 0 && (
+                <div className="mb-3 bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-xs text-amber-800">
+                  Posible duplicado de{" "}
+                  {relevantDuplicates.map((d, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setSelected(d.category_a === selected ? d.category_b : d.category_a)}
+                      className="underline hover:text-amber-900"
+                    >
+                      {d.category_a === selected ? d.category_b : d.category_a}
+                    </button>
+                  ))}
+                  {" "}— comparten descripciones iguales con códigos distintos.
+                </div>
+              )}
+
+              <div className="flex items-center justify-between mb-2">
                 <label className="flex items-center gap-1.5 text-xs text-slate-600">
                   <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Mostrar inactivos
                 </label>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => setShowBulkPaste(true)} className="flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:underline">
+                    <ClipboardPaste className="w-3.5 h-3.5" /> Pegar varios
+                  </button>
+                  <button onClick={handleExportCsv} className="flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:underline">
+                    <Download className="w-3.5 h-3.5" /> Exportar CSV
+                  </button>
+                </div>
               </div>
 
               {loadingValues ? (
@@ -305,13 +526,14 @@ export default function DomainCatalogPage() {
                     <thead className="bg-slate-50 text-xs text-slate-400 uppercase sticky top-0">
                       <tr>
                         <th className="text-left px-2 py-1.5">Código</th>
+                        {isHomologacion && <th className="text-left px-2 py-1.5">Código destino</th>}
                         <th className="text-left px-2 py-1.5">Descripción</th>
                         <th></th>
                       </tr>
                     </thead>
                     <tbody>
                       {values.map((v) => (
-                        <ValueRow key={v.id} value={v} onChanged={(k, t) => { pushToast(k, t); refreshValues(); refreshCategories(); }} />
+                        <ValueRow key={v.id} value={v} isHomologacion={isHomologacion} onChanged={(k, t) => { pushToast(k, t); refreshValues(); refreshCategories(); }} />
                       ))}
                     </tbody>
                   </table>
@@ -322,6 +544,11 @@ export default function DomainCatalogPage() {
                 <Field label="Código nuevo">
                   <input className={inputCls} value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="16" />
                 </Field>
+                {isHomologacion && (
+                  <Field label="Código destino">
+                    <input className={inputCls} value={newTargetCode} onChange={(e) => setNewTargetCode(e.target.value)} placeholder="A0111" />
+                  </Field>
+                )}
                 <Field label="Descripción">
                   <input className={inputCls} value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Nombre del valor" />
                 </Field>
@@ -342,6 +569,14 @@ export default function DomainCatalogPage() {
         <NewCategoryModal
           onClose={() => setShowNewCategory(false)}
           onCreated={(k, t) => { pushToast(k, t); refreshCategories(); }}
+        />
+      )}
+
+      {showBulkPaste && selected && (
+        <BulkPasteModal
+          category={selected}
+          onClose={() => setShowBulkPaste(false)}
+          onDone={(k, t) => { pushToast(k, t); refreshValues(); refreshCategories(); }}
         />
       )}
     </div>

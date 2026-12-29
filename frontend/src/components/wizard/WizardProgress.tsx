@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Circle, ArrowRight } from "lucide-react";
 
 const STEPS = [
@@ -22,19 +23,38 @@ export const WizardProgress: React.FC<WizardProgressProps> = ({
   progreso,
   completedSteps,
 }) => {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const wid = searchParams.get("wid");
+
+  // Solo se puede saltar a un paso ya completado o al actual -- no tiene sentido ir hacia
+  // adelante a un paso que todavia depende de datos que no existen (ej. Validar sin haber
+  // cargado datos primero).
+  const goToStep = (step: number) => {
+    if (!wid || (step !== currentStep && !completedSteps.includes(step))) return;
+    router.push(`/dashboard/wizard/step/${step}?wid=${wid}`);
+  };
+
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
       <div className="flex items-center justify-between mb-4">
         {STEPS.map((s, i) => {
           const isCompleted = completedSteps.includes(s.step);
           const isActive = s.step === currentStep;
+          const isClickable = isCompleted || isActive;
           return (
             <React.Fragment key={s.step}>
-              <div className="flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => goToStep(s.step)}
+                disabled={!isClickable}
+                className={`flex flex-col items-center ${isClickable ? "cursor-pointer" : "cursor-not-allowed"}`}
+                title={isClickable ? `Ir al paso ${s.step}: ${s.label}` : "Completa los pasos anteriores primero"}
+              >
                 <div
                   className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
                     isCompleted
-                      ? "bg-emerald-100 text-emerald-700"
+                      ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
                       : isActive
                       ? "bg-indigo-100 text-indigo-700 ring-2 ring-indigo-400"
                       : "bg-slate-100 text-slate-400"
@@ -57,7 +77,7 @@ export const WizardProgress: React.FC<WizardProgressProps> = ({
                 >
                   {s.label}
                 </span>
-              </div>
+              </button>
               {i < STEPS.length - 1 && (
                 <div className="flex-1 mx-2 mb-6">
                   <div

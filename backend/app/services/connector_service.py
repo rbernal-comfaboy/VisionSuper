@@ -503,9 +503,16 @@ async def _extract_sqlserver(config, incremental_col, last_value):
         raise ValueError("Tabla o SQL no especificado en la conexion")
     def _fetch():
         cur = conn.cursor()
-        query = f"SELECT * FROM ({sql}) AS __src__" if sql else f"SELECT * FROM [{table}]"
+        # Sin filtro incremental la consulta se ejecuta tal cual: envolverla en un
+        # SELECT * FROM (...) rompe las consultas con CTE (WITH ...), que SQL Server no
+        # admite dentro de una tabla derivada.
+        incremental = bool(incremental_col and last_value is not None)
+        if sql:
+            query = f"SELECT * FROM ({sql}) AS __src__" if incremental else sql
+        else:
+            query = f"SELECT * FROM [{table}]"
         params = None
-        if incremental_col and last_value is not None:
+        if incremental:
             query += f" WHERE {incremental_col} > %s"
             params = [last_value]
         cur.execute(query, params)

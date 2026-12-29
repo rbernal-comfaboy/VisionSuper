@@ -6,6 +6,7 @@ import { ModuleRegistry, AllCommunityModule } from "ag-grid-community";
 import type { ColDef, CellValueChangedEvent } from "ag-grid-community";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
+import { Download, Rows3, Rows2 } from "lucide-react";
 
 // AG Grid v33+ usa una arquitectura modular: si no se registran los modulos, funciones como
 // cellStyle, tooltipValueGetter, cell editors personalizados, seleccion de filas, filtros y
@@ -57,6 +58,9 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
 }) => {
   const [cellErrors, setCellErrors] = useState<Record<string, string>>({});
   const [quickFilter, setQuickFilter] = useState("");
+  // Eje 3, item 25: densidad opcional -- grillas con muchas columnas (ej. 2-002A con 28 campos)
+  // se ven mas comodas compactas, pero por defecto se mantiene la altura normal.
+  const [compact, setCompact] = useState(false);
   const gridApiRef = useRef<any>(null);
   const mergedErrors = useMemo(() => ({ ...externalErrors, ...cellErrors }), [externalErrors, cellErrors]);
 
@@ -253,6 +257,12 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
     gridApiRef.current = params.api;
   }, []);
 
+  // Eje 3, item 24: exportar directo a CSV (se abre en Excel) sin tener que pasar por el
+  // backend -- usa la API nativa de AG Grid sobre los datos ya renderizados/filtrados.
+  const handleExportCsv = useCallback(() => {
+    gridApiRef.current?.exportDataAsCsv({ fileName: `exportacion_${Date.now()}.csv` });
+  }, []);
+
   const handlePaste = useCallback(
     (e: React.ClipboardEvent) => {
       if (!onPasteRows || !gridApiRef.current) return;
@@ -281,13 +291,30 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
           placeholder="Buscar en toda la hoja..."
           className="w-64 px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-200"
         />
-        {errorCellCount > 0 && (
-          <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">
-            <span className="text-xs font-medium text-red-800">
-              {errorCellCount} celda(s) con error de validacion
-            </span>
-          </div>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {errorCellCount > 0 && (
+            <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">
+              <span className="text-xs font-medium text-red-800">
+                {errorCellCount} celda(s) con error de validacion
+              </span>
+            </div>
+          )}
+          <button
+            onClick={() => setCompact((c) => !c)}
+            title={compact ? "Densidad normal" : "Densidad compacta"}
+            className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap"
+          >
+            {compact ? <Rows3 className="w-3.5 h-3.5" /> : <Rows2 className="w-3.5 h-3.5" />}
+            {compact ? "Normal" : "Compacta"}
+          </button>
+          <button
+            onClick={handleExportCsv}
+            title="Exportar a Excel (CSV)"
+            className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" /> Exportar
+          </button>
+        </div>
       </div>
 
       <div className="ag-theme-alpine w-full flex-1 rounded-lg shadow-sm border border-slate-200" style={{ height }} onPaste={handlePaste}>
@@ -299,6 +326,8 @@ export const DataGridWeb: React.FC<DataGridProps> = ({
           rowData={rowData}
           columnDefs={processedColumnDefs}
           defaultColDef={defaultColDef}
+          rowHeight={compact ? 26 : undefined}
+          headerHeight={compact ? 28 : undefined}
           onCellValueChanged={handleCellValueChanged}
           onGridReady={onGridReady}
           getRowId={(params: any) => String(params.data.id)}

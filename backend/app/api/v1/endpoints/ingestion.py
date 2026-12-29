@@ -139,7 +139,10 @@ async def extract_from_external_db(
 
 
 @router.post("/external-db/test")
-async def test_db_connection(credentials: ExternalDBCredentials):
+async def test_db_connection(
+    credentials: ExternalDBCredentials,
+    current_user: User = Depends(get_current_user),
+):
     connection_string = build_connection_string(
         db_type=credentials.db_type,
         host=credentials.host,

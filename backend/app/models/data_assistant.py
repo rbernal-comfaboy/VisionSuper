@@ -107,3 +107,50 @@ class DataReport(Base):
     widgets: Mapped[dict] = mapped_column(JSONB, nullable=False, default={})
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, onupdate=datetime.utcnow)
+
+
+class DataSource(Base):
+    """Fuente de datos del catalogo: una consulta guardada sobre una Conexion, con sus campos
+    detectados. Se crea una vez y se reutiliza en los reportes que la necesiten."""
+
+    __tablename__ = "data_sources"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    connection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("data_connections.id", ondelete="RESTRICT"))
+    query_sql: Mapped[str] = mapped_column(Text, nullable=False)
+    fields: Mapped[Optional[list]] = mapped_column(JSONB)
+    sample_rows: Mapped[Optional[int]] = mapped_column(Integer)
+    last_checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    last_error: Mapped[Optional[str]] = mapped_column(Text)
+    created_by_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, onupdate=datetime.utcnow)
+
+    connection: Mapped["DataConnection"] = relationship("DataConnection")
+
+
+class ReportDataSource(Base):
+    """Consulta SQL ya guardada contra una Conexion, ligada a un report_code -- para que al
+    seleccionar el periodo en el Wizard no haya que volver a escribir el SQL cada vez.
+    sql_template admite los placeholders {anio}/{periodo}/{period} que se sustituyen al
+    ejecutarla por el periodo real elegido (ej. period="2026-08" -> anio=2026, periodo=08)."""
+
+    __tablename__ = "report_data_sources"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    report_code: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    connection_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("data_connections.id", ondelete="CASCADE"))
+    data_source_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("data_sources.id", ondelete="RESTRICT"))
+    label: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    sql_template: Mapped[Optional[str]] = mapped_column(Text)
+    group_by: Mapped[Optional[list]] = mapped_column(JSONB)
+    sum_fields: Mapped[Optional[list]] = mapped_column(JSONB)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, onupdate=datetime.utcnow)
+
+    connection: Mapped["DataConnection"] = relationship("DataConnection")
+    data_source: Mapped[Optional["DataSource"]] = relationship("DataSource")

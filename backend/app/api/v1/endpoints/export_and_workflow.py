@@ -14,11 +14,8 @@ from app.schemas.exports import (
     WorkflowStatusResponse,
 )
 from app.services.auth_service import get_current_user
-from app.services.xml_builder_service import (
-    generate_official_filename,
-    build_xml_tree,
-    build_error_xml,
-)
+from app.services.xml_builder_service import build_error_xml
+from app.services.circular_xsd_service import generate_report_xml
 from app.services.pki_signer_service import sign_xml_document
 from app.services.workflow_engine import transition_report_state, get_workflow_status
 from app.services.regulatory_spec_service import validate_records_against_spec
@@ -46,19 +43,11 @@ async def generate_xml_report(
             },
         )
 
-    filename = generate_official_filename(
-        request.cod_caja, request.cod_archivo, request.periodo, request.anio
+    generated = await generate_report_xml(
+        db, request.cod_archivo, request.records, f"{request.anio}-{request.periodo}", request.cod_caja
     )
-
-    header_info = {
-        "cod_caja": request.cod_caja,
-        "periodo": request.periodo,
-        "anio": request.anio,
-    }
-
-    xml_content = build_xml_tree(
-        request.template_code, header_info, request.records
-    )
+    filename = generated["filename"]
+    xml_content = generated["xml"]
 
     sha256_hash = __import__("hashlib").sha256(xml_content.encode("utf-8")).hexdigest()
 
@@ -74,28 +63,24 @@ async def generate_xml_report(
 @router.get("/download-xml/{report_id}")
 async def download_xml(
     report_id: str,
-    cod_caja: str = "CCF023",
-    cod_archivo: str = "2-001A",
-    periodo: str = "01",
-    anio: str = "2026",
-    template_code: str = "CE_2025_00008",
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    filename = generate_official_filename(cod_caja, cod_archivo, periodo, anio)
+    """Descarga el XML oficial ya generado para el reporte (antes devolvia un XML vacio con
+    caja/archivo/periodo fijos por defecto)."""
+    from sqlalchemy import text
 
-    header_info = {
-        "cod_caja": cod_caja,
-        "periodo": periodo,
-        "anio": anio,
-    }
-
-    xml_content = build_xml_tree(template_code, header_info, [])
-
+    row = (await db.execute(
+        text("SELECT COALESCE(xml_signed_content, xml_generated_content), period, template_code "
+             "FROM generated_report_repository WHERE id = :rid"),
+        {"rid": report_id},
+    )).fetchone()
+    if not row or not row[0]:
+        raise HTTPException(404, "El reporte no tiene XML generado")
     return Response(
-        content=xml_content,
+        content=row[0],
         media_type="application/xml",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": f'attachment; filename="{row[2] or "reporte"}_{row[1]}.xml"'},
     )
 
 

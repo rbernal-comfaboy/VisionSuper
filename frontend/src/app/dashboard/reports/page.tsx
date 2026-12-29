@@ -6,7 +6,7 @@ import {
   FileText, Plus, ArrowRight, Lock, Filter,
   ShieldCheck, Clock, Loader2,
 } from "lucide-react";
-import { reportHistoryAPI } from "@/lib/api";
+import { reportsAPI } from "@/lib/api";
 
 const STATUS_COLORS: Record<string, string> = {
   BORRADOR: "bg-slate-100 text-slate-700",
@@ -35,7 +35,7 @@ export default function ReportsListPage() {
   const loadReports = async () => {
     setLoading(true);
     try {
-      const resp = await reportHistoryAPI.listHeaders("", statusFilter);
+      const resp = await reportsAPI.overview(statusFilter);
       setReports(resp.data.reports || []);
     } catch {
       setReports([]);

@@ -5,7 +5,7 @@ import { BookOpen, Upload, Plus, Trash2, ChevronDown, ChevronRight, X, Save } fr
 import { regulatorySpecAPI } from "@/lib/api";
 import { Field, inputCls, Spinner, ErrorBanner, ConfirmDialog, ToastStack, type Toast } from "@/components/connector-ui";
 
-const DATA_TYPES = ["ALFANUMERICO", "NUMERICO", "TEXTO", "FECHA"];
+const DATA_TYPES = ["ALFANUMERICO", "NUMERICO", "DECIMAL", "TEXTO", "FECHA"];
 
 function ImportXmlModal({ onClose, onImported }: { onClose: () => void; onImported: (kind: "ok" | "err", text: string) => void }) {
   const [code, setCode] = useState("");

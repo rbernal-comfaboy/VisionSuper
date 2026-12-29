@@ -12,7 +12,7 @@ import { dataAssistantAPI } from "@/lib/api";
 import {
   CONNECTORS, DB_TYPES, Field, inputCls, Spinner, ErrorBanner, relativeTime,
   downloadFile, toCSV, SkeletonRow, ConfirmDialog, StatusPill, ConnectorIcon,
-  sourceLabel, ToastStack, SecretField, StatCard, connectorLabel,
+  sourceLabel, ToastStack, SecretField, StatCard, connectorLabel, ConnectorLogo,
 } from "@/components/connector-ui";
 
 function ConnectionForm({ editing, onClose, onSaved }: { editing: any; onClose: () => void; onSaved: () => void }) {
@@ -131,14 +131,14 @@ function ConnectionForm({ editing, onClose, onSaved }: { editing: any; onClose: 
           </Field>
           {!editing && (
             <Field label="Tipo de conector">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-1">
+              <div className="grid grid-cols-3 md:grid-cols-5 gap-2 mt-1">
                 {CONNECTORS.map((c) => (
                   <button
                     key={c.type}
                     onClick={() => { setType(c.type); setConfig({}); setDatabases([]); setDbMsg(null); }}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm ${type === c.type ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+                    className={`flex flex-col items-center gap-2 px-2 py-3 rounded-xl border text-xs font-medium transition ${type === c.type ? "border-indigo-500 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-200" : "border-slate-200 text-slate-600 hover:border-slate-300 hover:shadow-sm"}`}
                   >
-                    <c.icon className="w-4 h-4" /> {c.label}
+                    <ConnectorLogo type={c.type} size="md" /> {c.label}
                   </button>
                 ))}
               </div>
@@ -621,14 +621,15 @@ function ConnectionsManager() {
           {connections.map((c) => (
             <div key={c.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
               <div className="flex items-start justify-between">
-                <div className="min-w-0">
-                  <p className="font-semibold text-slate-900 flex items-center gap-1.5">
-                    {c.name}
-                    {c.is_favorite && <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 flex-shrink-0" />}
-                  </p>
-                  <p className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1">
-                    <ConnectorIcon type={c.connector_type} /> {connectorLabel(c.connector_type)}
-                  </p>
+                <div className="min-w-0 flex items-center gap-3">
+                  <ConnectorLogo type={c.connector_type} size="lg" />
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900 flex items-center gap-1.5">
+                      <span className="truncate">{c.name}</span>
+                      {c.is_favorite && <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 flex-shrink-0" />}
+                    </p>
+                    <p className="text-xs text-slate-500 uppercase tracking-wide">{connectorLabel(c.connector_type)}</p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-1">
                   <button onClick={() => toggleFavorite(c)} title={c.is_favorite ? "Quitar de favoritas" : "Marcar favorita"} className="text-slate-400 hover:text-amber-400">
@@ -704,7 +705,7 @@ function ConnectionsManager() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <ConnectorIcon type={c.connector_type} className="w-4 h-4 text-indigo-600 flex-shrink-0" />
+                      <ConnectorLogo type={c.connector_type} size="md" />
                       <div>
                         <p className="font-medium text-slate-900 flex items-center gap-1.5">
                           {c.name}

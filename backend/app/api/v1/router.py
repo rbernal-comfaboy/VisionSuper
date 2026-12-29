@@ -19,6 +19,8 @@ from app.api.v1.endpoints import (
     regulatory_spec,
     multi_source_ingestion,
     template_reports,
+    circular_compliance,
+    data_sources,
 )
 
 api_router = APIRouter()
@@ -42,6 +44,8 @@ api_router.include_router(data_assistant.router_webhook)
 api_router.include_router(regulatory_spec.router)
 api_router.include_router(multi_source_ingestion.router)
 api_router.include_router(template_reports.router)
+api_router.include_router(circular_compliance.router)
+api_router.include_router(data_sources.router)
 
 
 @api_router.get("/status", tags=["Status"])

@@ -453,7 +453,7 @@ const SpreadsheetGrid = forwardRef<SpreadsheetGridHandle, SpreadsheetGridProps>(
         // n.split(";") sobre ese valor; pasar null revienta con "Cannot read properties of
         // null (reading 'length')". Un string vacio equivale a "sin estilos".
         const toReset: Record<string, string> = {};
-        for (const cellName of paintedCellsRef.current) toReset[cellName] = "";
+        for (const cellName of Array.from(paintedCellsRef.current)) toReset[cellName] = "";
         inst.resetStyle(toReset, true);
         paintedCellsRef.current.clear();
       }

@@ -100,13 +100,13 @@ services:
     container_name: visionsuper_frontend
     restart: always
     working_dir: /app
-    command: sh -c "npm run dev"
+    command: sh -c "rm -rf .next && npm run build && npm run start"
     volumes:
       - ./frontend:/app
     ports:
       - "3000:3000"
     environment:
-      - NODE_ENV=development
+      - NODE_ENV=production
       - NEXT_TELEMETRY_DISABLED=1
       - NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
     depends_on:

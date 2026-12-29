@@ -6,10 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 
-from app.services.xml_builder_service import (
-    generate_official_filename,
-    build_xml_tree,
-)
+from app.services.circular_xsd_service import generate_report_xml
 from app.services.gse_client import GseClient
 from app.services.regulatory_spec_service import validate_records_against_spec
 
@@ -38,14 +35,13 @@ async def generate_unsigned(
             },
         )
 
-    header_info = {
-        "cod_caja": cod_caja,
-        "periodo": periodo,
-        "anio": anio,
-    }
-
-    xml_content = build_xml_tree(template_code, header_info, records)
-    filename = generate_official_filename(cod_caja, cod_archivo, periodo, anio)
+    period_row = await session.execute(
+        text("SELECT period FROM generated_report_repository WHERE id = :rid"), {"rid": report_id}
+    )
+    period = period_row.scalar() or f"{anio}-{str(periodo).zfill(2)}"
+    generated = await generate_report_xml(session, cod_archivo, records, period, cod_caja)
+    xml_content = generated["xml"]
+    filename = generated["filename"]
     sha256_hash = compute_sha256(xml_content)
 
     await session.execute(

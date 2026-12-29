@@ -1,29 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  FileText,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-  TrendingUp,
-  ArrowRight,
-} from "lucide-react";
-
-const METRIC_CARDS = [
-  { label: "Reportes Activos", value: "12", icon: FileText, color: "text-blue-600", bg: "bg-blue-50" },
-  { label: "Completados", value: "8", icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
-  { label: "Con Errores", value: "2", icon: AlertCircle, color: "text-red-600", bg: "bg-red-50" },
-  { label: "En Proceso", value: "4", icon: Clock, color: "text-amber-600", bg: "bg-amber-50" },
-];
-
-const RECENT_REPORTS = [
-  { id: "rpt-001", name: "Coberturas 2-006A", period: "2026-01", status: "EN_REVISION", progress: 88 },
-  { id: "rpt-002", name: "Afiliados 3-002B", period: "2026-01", status: "BORRADOR", progress: 45 },
-  { id: "rpt-003", name: "Aportes 1-001A", period: "2025-12", status: "REPORTADO", progress: 100 },
-  { id: "rpt-004", name: "Portabilidad 4-003C", period: "2026-01", status: "APROBADO_LIDER", progress: 95 },
-];
+import { FileText, CheckCircle2, AlertCircle, Clock, ArrowRight, Loader2, Wand2, Database } from "lucide-react";
+import { reportsAPI } from "@/lib/api";
 
 const STATUS_COLORS: Record<string, string> = {
   BORRADOR: "bg-slate-100 text-slate-700",
@@ -32,147 +12,131 @@ const STATUS_COLORS: Record<string, string> = {
   FIRMADO_DIRECTOR: "bg-purple-100 text-purple-700",
   REPORTADO: "bg-emerald-100 text-emerald-700",
   DEVUELTO: "bg-red-100 text-red-700",
+  EN_AJUSTE_ADMIN: "bg-amber-100 text-amber-700",
 };
 
+const FLOW = ["BORRADOR", "EN_REVISION", "APROBADO_LIDER", "FIRMADO_DIRECTOR", "REPORTADO"];
+
 export default function DashboardPage() {
+  const [summary, setSummary] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    reportsAPI.summary()
+      .then((res) => setSummary(res.data))
+      .catch(() => setSummary(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>;
+  }
+
+  const s = summary || { by_status: {}, total: 0, reported: 0, in_process: 0, returned: 0, consolidated_valid: 0, consolidated_invalid: 0, recent: [] };
+  const cards = [
+    { label: "Reportes diligenciados", value: s.total, icon: FileText, color: "text-blue-600", bg: "bg-blue-50" },
+    { label: "Reportados a la SSF", value: s.reported, icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
+    { label: "En proceso", value: s.in_process, icon: Clock, color: "text-amber-600", bg: "bg-amber-50" },
+    { label: "Devueltos", value: s.returned, icon: AlertCircle, color: "text-red-600", bg: "bg-red-50" },
+  ];
+
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-slate-900">Dashboard</h1>
-        <p className="text-slate-500 mt-1">
-          Panel de control - VisionSuper Enterprise
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900">Dashboard</h1>
+          <p className="text-slate-500 mt-1">Panel de control - VisionSSF</p>
+        </div>
+        <Link href="/dashboard/wizard" className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">
+          <Wand2 className="w-4 h-4" /> Diligenciar reporte
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {METRIC_CARDS.map((card) => (
-          <div
-            key={card.label}
-            className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm"
-          >
+        {cards.map((c) => (
+          <div key={c.label} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-slate-500 font-medium">
-                {card.label}
-              </span>
-              <div className={`p-2 rounded-lg ${card.bg}`}>
-                <card.icon className={`w-5 h-5 ${card.color}`} />
+              <p className="text-sm text-slate-500">{c.label}</p>
+              <div className={`w-10 h-10 rounded-lg ${c.bg} flex items-center justify-center`}>
+                <c.icon className={`w-5 h-5 ${c.color}`} />
               </div>
             </div>
-            <p className="text-3xl font-extrabold text-slate-900 mt-2">
-              {card.value}
-            </p>
+            <p className="text-3xl font-bold text-slate-900 mt-3">{c.value}</p>
           </div>
         ))}
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-        <div className="p-6 border-b border-slate-200 flex justify-between items-center">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Reportes Recientes
-          </h2>
-          <Link
-            href="/dashboard/reports"
-            className="text-sm text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1"
-          >
+        <div className="flex items-center justify-between p-6 border-b border-slate-100">
+          <h2 className="text-lg font-semibold text-slate-900">Reportes recientes</h2>
+          <Link href="/dashboard/reports" className="text-sm text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
             Ver todos <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
-        <div className="divide-y divide-slate-100">
-          {RECENT_REPORTS.map((report) => (
-            <Link
-              key={report.id}
-              href={`/dashboard/reports/${report.id}`}
-              className="flex items-center justify-between p-6 hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center">
-                  <FileText className="w-5 h-5 text-indigo-600" />
-                </div>
-                <div>
-                  <p className="font-medium text-slate-900">{report.name}</p>
-                  <p className="text-sm text-slate-500">
-                    Periodo: {report.period}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="w-32">
-                  <div className="flex justify-between text-xs text-slate-500 mb-1">
-                    <span>{report.progress}%</span>
+        {s.recent.length === 0 ? (
+          <p className="text-sm text-slate-400 text-center py-10">
+            Aun no hay reportes diligenciados. Empieza desde el Wizard.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {s.recent.map((r: any) => (
+              <Link key={r.id} href={`/dashboard/reports/${r.id}`} className="flex items-center justify-between px-6 py-4 hover:bg-slate-50">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center">
+                    <FileText className="w-5 h-5 text-indigo-600" />
                   </div>
-                  <div className="w-full bg-slate-100 h-1.5 rounded-full">
-                    <div
-                      className={`h-full rounded-full ${
-                        report.progress === 100 ? "bg-emerald-500" : "bg-indigo-500"
-                      }`}
-                      style={{ width: `${report.progress}%` }}
-                    />
+                  <div>
+                    <p className="font-medium text-slate-900">{r.template_name || r.report_code} {r.report_code}</p>
+                    <p className="text-sm text-slate-500">
+                      Periodo: {r.period} | {r.total_records.toLocaleString("es-CO")} registros consolidados
+                    </p>
                   </div>
                 </div>
-                <span
-                  className={`px-3 py-1 text-xs font-semibold rounded-full ${
-                    STATUS_COLORS[report.status] || "bg-slate-100 text-slate-700"
-                  }`}
-                >
-                  {report.status}
-                </span>
-                <ArrowRight className="w-4 h-4 text-slate-400" />
-              </div>
-            </Link>
-          ))}
-        </div>
+                <div className="flex items-center gap-4">
+                  <span className={`px-3 py-1 text-xs font-semibold rounded-full ${STATUS_COLORS[r.status] || "bg-slate-100 text-slate-700"}`}>
+                    {r.status}
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-slate-400" />
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-          <h3 className="text-lg font-semibold text-slate-900 mb-4">
-            Conciliacion Contable
-          </h3>
-          <div className="flex items-center gap-4">
-            <div className="flex-1">
-              <div className="flex justify-between text-sm mb-2">
-                <span className="text-slate-500">Periodo 2026-01</span>
-                <span className="font-medium text-emerald-600">Cuadrado</span>
-              </div>
-              <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
-                <div className="h-full bg-emerald-500 rounded-full" style={{ width: "100%" }} />
-              </div>
-              <p className="text-xs text-slate-500 mt-2">
-                Delta = $0.00 - Todos los reportes cuadran con la contabilidad
+          <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+            <Database className="w-5 h-5 text-slate-400" /> Datos consolidados
+          </h2>
+          <div className="flex items-center gap-8">
+            <div>
+              <p className="text-xs text-slate-500">Registros validos</p>
+              <p className="text-2xl font-bold text-emerald-600">{s.consolidated_valid.toLocaleString("es-CO")}</p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-500">Registros con error</p>
+              <p className={`text-2xl font-bold ${s.consolidated_invalid ? "text-red-600" : "text-slate-400"}`}>
+                {s.consolidated_invalid.toLocaleString("es-CO")}
               </p>
             </div>
-            <CheckCircle2 className="w-12 h-12 text-emerald-500 flex-shrink-0" />
           </div>
         </div>
 
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-          <h3 className="text-lg font-semibold text-slate-900 mb-4">
-            Flujo de Aprobacion
-          </h3>
-          <div className="flex items-center justify-between">
-            {["BORRADOR", "EN_REVISION", "APROBADO", "REPORTADO"].map(
-              (step, i) => (
-                <React.Fragment key={step}>
-                  <div className="text-center">
-                    <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold ${
-                        i < 2
-                          ? "bg-indigo-100 text-indigo-700"
-                          : "bg-slate-100 text-slate-400"
-                      }`}
-                    >
-                      {i + 1}
-                    </div>
-                    <p className="text-xs text-slate-500 mt-1 max-w-[80px]">
-                      {step}
-                    </p>
-                  </div>
-                  {i < 3 && (
-                    <div className="flex-1 h-0.5 bg-slate-200 mx-2" />
-                  )}
-                </React.Fragment>
-              )
-            )}
+          <h2 className="text-lg font-semibold text-slate-900 mb-4">Flujo de aprobacion</h2>
+          <div className="flex items-start justify-between">
+            {FLOW.map((st, i) => (
+              <div key={st} className="flex flex-col items-center flex-1">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold ${
+                  s.by_status[st] ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-400"
+                }`}>
+                  {s.by_status[st] || 0}
+                </div>
+                <span className="text-[10px] text-slate-500 mt-1.5 text-center">{st.replace("_", " ")}</span>
+                {i < FLOW.length - 1 && <span className="sr-only">-</span>}
+              </div>
+            ))}
           </div>
         </div>
       </div>

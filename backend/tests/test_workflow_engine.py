@@ -127,6 +127,10 @@ async def test_full_approval_chain_enforces_role_and_signature(db_session, uniqu
         assert report.is_locked is True
         assert report.reported_at is not None
     finally:
+        from sqlalchemy import text as _text
+        await db_session.rollback()
+        await db_session.execute(_text("DELETE FROM report_audit_log WHERE report_id = :r"), {"r": report.id})
+        await db_session.execute(_text("DELETE FROM notification_logs WHERE report_id = :r"), {"r": str(report.id)})
         await db_session.delete(report)
         await db_session.delete(template)
         await db_session.delete(operador)

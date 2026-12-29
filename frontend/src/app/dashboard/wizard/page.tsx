@@ -1,20 +1,32 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useWizard } from "@/components/wizard/WizardContext";
 import { FileText, Plus, ArrowRight, Clock, CheckCircle2, Play } from "lucide-react";
 import { templateReportsAPI } from "@/lib/api";
 
+// Opciones de periodo segun la periodicidad de la estructura (Circular 1-005). El valor es
+// siempre el mes de corte, que el backend traduce al codigo oficial (01-12, 20-23, 30-31, 50).
+const MONTHS = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+function periodOptions(periodicity?: string): { value: string; label: string }[] {
+  const p = (periodicity || "mensual").toLowerCase();
+  if (p.startsWith("trimes")) return [["03", "Trimestre I"], ["06", "Trimestre II"], ["09", "Trimestre III"], ["12", "Trimestre IV"]].map(([value, label]) => ({ value, label }));
+  if (p.startsWith("semes")) return [{ value: "06", label: "Semestre I" }, { value: "12", label: "Semestre II" }];
+  if (p.startsWith("anual")) return [{ value: "12", label: "Anual" }];
+  return MONTHS.map((m) => ({ value: m, label: `Mes ${m}` }));
+}
+
 export default function WizardHomePage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { state, initWizard, loadWizard, resetWizard } = useWizard();
   const [templates, setTemplates] = useState<any[]>([]);
   const [loadingTemplates, setLoadingTemplates] = useState(true);
   const [templateCode, setTemplateCode] = useState("");
-  const [mes, setMes] = useState("01");
-  const [anio, setAnio] = useState("2026");
+  const [mes, setMes] = useState(String(new Date().getMonth() + 1).padStart(2, "0"));
+  const [anio, setAnio] = useState(String(new Date().getFullYear()));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,9 +35,17 @@ export default function WizardHomePage() {
       setLoadingTemplates(true);
       try {
         const res = await templateReportsAPI.list();
-        const active = (res.data || []).filter((t: any) => t.is_active);
+        // Las estructuras que se entregan en PDF no se diligencian aqui (se suben desde el Calendario).
+        const active = (res.data || []).filter((t: any) => t.is_active && t.schema_json?.delivery_format !== "PDF");
         setTemplates(active);
-        if (active.length > 0) setTemplateCode(active[0].code);
+        const wanted = searchParams.get("report");
+        const wantedPeriod = searchParams.get("period");
+        if (wanted && active.some((t: any) => t.code === wanted)) setTemplateCode(wanted);
+        else if (active.length > 0) setTemplateCode(active[0].code);
+        if (wantedPeriod && /^\d{4}-\d{2}$/.test(wantedPeriod)) {
+          setAnio(wantedPeriod.slice(0, 4));
+          setMes(wantedPeriod.slice(5));
+        }
       } catch (e) {
         setTemplates([]);
       } finally {
@@ -33,6 +53,13 @@ export default function WizardHomePage() {
       }
     })();
   }, []);
+
+  const selectedTemplate = templates.find((t) => t.code === templateCode);
+  const options = periodOptions(selectedTemplate?.periodicity);
+  useEffect(() => {
+    if (options.length && !options.some((o) => o.value === mes)) setMes(options[options.length - 1].value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templateCode, templates]);
 
   const handleStart = async () => {
     setLoading(true);
@@ -116,17 +143,19 @@ export default function WizardHomePage() {
             <label className="block text-sm font-medium text-slate-700 mb-2">Periodo</label>
             <div className="grid grid-cols-2 gap-3">
               <select value={mes} onChange={(e) => setMes(e.target.value)} className="px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500">
-                {["01","02","03","04","05","06","07","08","09","10","11","12"].map((m) => (
-                  <option key={m} value={m}>Mes {m}</option>
+                {options.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
               </select>
               <select value={anio} onChange={(e) => setAnio(e.target.value)} className="px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500">
-                {["2025","2026","2027","2028"].map((a) => (
+                {[-2, -1, 0, 1].map((d) => String(new Date().getFullYear() + d)).map((a) => (
                   <option key={a} value={a}>Año {a}</option>
                 ))}
               </select>
             </div>
-            <p className="text-xs text-slate-400 mt-1">Periodo contable del reporte</p>
+            <p className="text-xs text-slate-400 mt-1">
+              Periodicidad {selectedTemplate?.periodicity || "mensual"} segun la Circular
+            </p>
           </div>
         </div>
 

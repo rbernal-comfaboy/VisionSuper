@@ -1,5 +1,7 @@
 import re
+import re
 import xml.etree.ElementTree as ET
+from datetime import datetime
 from typing import Dict, Any, Iterable, List, Optional
 
 from fastapi import HTTPException
@@ -9,6 +11,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.regulatory_spec import RegulatoryReportStructure, RegulatoryFieldSpec
 from app.models.reports_and_homologation import MasterHomologation
+from app.services.report_business_rules import validate_business_rules
 
 
 async def get_report_structure(
@@ -48,6 +51,7 @@ async def validate_records_against_spec(
     report_code: str,
     records: List[Dict[str, Any]],
     field_names: Optional[Iterable[str]] = None,
+    context: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """Valida una lista de registros contra la especificacion de campos de una estructura
     regulatoria (obligatoriedad, longitud maxima, tipo de dato y tabla de dominio).
@@ -56,6 +60,10 @@ async def validate_records_against_spec(
     para fuentes parciales donde solo un subconjunto de columnas de la plantilla aplica (ver
     validate_source en multi_source_consolidation_service.py); si se omite, se valida contra
     todos los campos de la estructura (comportamiento de siempre, ej. captura manual completa).
+
+    context: datos adicionales para reglas de negocio cruzadas (ver report_business_rules.py).
+    Por ejemplo, para 2-006A se puede pasar {"codigos_infraestructura": [...]} para verificar
+    que el Codigo Infraestructura exista en el reporte 2-004 INFRAESTRUCTURA.
 
     Devuelve una lista de errores (vacia si es valido). No lanza excepcion: quien llama decide
     que hacer con los errores (ej. bloquear el envio, generar build_error_xml, etc.).
@@ -110,14 +118,70 @@ async def validate_records_against_spec(
                     }
                 )
 
-            if field.data_type == "NUMERICO" and not str_value.lstrip("-").isdigit():
+            if field.min_length and len(str_value) < field.min_length:
                 errors.append(
                     {
                         "row_index": idx,
                         "field_name": field.field_name,
-                        "message": f"'{field.field_label}' debe ser numerico segun la circular.",
+                        "message": (
+                            f"'{field.field_label}' tiene {len(str_value)} caracteres, menos de la "
+                            f"longitud minima de {field.min_length} que exige la circular."
+                        ),
                     }
                 )
+
+            numeric_value: Optional[float] = None
+            if field.data_type in ("NUMERICO", "DECIMAL"):
+                # Circular 1-008 y XSD oficial: NUMERICO es xs:integer (montos en pesos, sin
+                # decimales ni separadores); DECIMAL (xs:decimal) admite punto decimal. Un
+                # "1,000" o "10600.50" en un entero lo rechazaria SIMON, asi que se marca aqui.
+                # Se tolera el ".0" de un entero que llego como numero desde Excel/SQL.
+                pattern = r"-?\d+(\.\d+)?" if field.data_type == "DECIMAL" else r"-?\d+(\.0)?"
+                if re.fullmatch(pattern, str_value.strip()):
+                    numeric_value = float(str_value)
+                else:
+                    detail = "sin decimales ni separadores" if field.data_type == "NUMERICO" else "con punto decimal y sin separadores"
+                    errors.append(
+                        {
+                            "row_index": idx,
+                            "field_name": field.field_name,
+                            "message": f"'{field.field_label}' debe ser numerico {detail} segun la circular (valor: '{str_value}').",
+                        }
+                    )
+
+            if numeric_value is not None:
+                if field.numeric_min is not None and numeric_value < float(field.numeric_min):
+                    errors.append(
+                        {
+                            "row_index": idx,
+                            "field_name": field.field_name,
+                            "message": f"'{field.field_label}' = {numeric_value} es menor que el minimo permitido ({field.numeric_min}).",
+                        }
+                    )
+                if field.numeric_max is not None and numeric_value > float(field.numeric_max):
+                    errors.append(
+                        {
+                            "row_index": idx,
+                            "field_name": field.field_name,
+                            "message": f"'{field.field_label}' = {numeric_value} es mayor que el maximo permitido ({field.numeric_max}).",
+                        }
+                    )
+
+            if field.data_type == "FECHA":
+                # Antes no se validaba nada: cualquier texto pasaba como fecha. Se acepta el
+                # formato configurado en date_format (estilo strptime) o, si no se configuro
+                # ninguno, el formato por defecto de la circular (AAAA-MM-DD).
+                fmt = field.date_format or "%Y-%m-%d"
+                try:
+                    datetime.strptime(str_value, fmt)
+                except ValueError:
+                    errors.append(
+                        {
+                            "row_index": idx,
+                            "field_name": field.field_name,
+                            "message": f"'{field.field_label}' = '{str_value}' no es una fecha valida (formato esperado: {fmt}).",
+                        }
+                    )
 
             if field.domain_category:
                 if field.domain_category not in domain_cache:
@@ -137,6 +201,53 @@ async def validate_records_against_spec(
                         }
                     )
 
+    # Reglas de negocio cruzadas por estructura (ej. 2-006A). Solo en validacion completa:
+    # con field_names (fuente parcial) los campos ausentes dispararian falsos positivos.
+    if field_names is None:
+        errors.extend(validate_business_rules(report_code, records, context))
+        errors.extend(find_repeated_records(structure.fields, records))
+
+    return errors
+
+
+def find_repeated_records(fields, records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Numeral 1-016 de la Circular: son registros repetidos (a) los que coinciden en TODOS los
+    campos y (b) los que coinciden en todas las variables descriptivas aunque los valores
+    difieran. Variables descriptivas = todo campo que no sea una cifra (NUMERICO/DECIMAL sin
+    tabla de referencia); las cifras con tabla (codigos) tambien son descriptivas."""
+    if len(records) < 2:
+        return []
+    names = [f.field_name for f in fields]
+    descriptive = [f.field_name for f in fields
+                   if f.data_type not in ("NUMERICO", "DECIMAL") or f.domain_category]
+    if not descriptive or len(descriptive) == len(names):
+        descriptive = None  # sin cifras no hay caso (b): solo aplica (a)
+
+    def key(rec, cols):
+        return tuple("" if rec.get(c) is None else str(rec.get(c)).strip() for c in cols)
+
+    errors: List[Dict[str, Any]] = []
+    seen_full: Dict[tuple, int] = {}
+    seen_desc: Dict[tuple, int] = {}
+    for idx, rec in enumerate(records):
+        full = key(rec, names)
+        if full in seen_full:
+            errors.append({
+                "row_index": idx, "field_name": "__registro__",
+                "message": f"Registro repetido: identico a la fila {seen_full[full] + 1} en todos sus campos (Circular 1-016).",
+            })
+            continue
+        seen_full[full] = idx
+        if descriptive:
+            d = key(rec, descriptive)
+            if d in seen_desc:
+                errors.append({
+                    "row_index": idx, "field_name": "__registro__",
+                    "message": (f"Registro repetido: mismas variables descriptivas que la fila {seen_desc[d] + 1} "
+                                "con valores distintos; deben reportarse en un solo registro (Circular 1-016)."),
+                })
+            else:
+                seen_desc[d] = idx
     return errors
 
 

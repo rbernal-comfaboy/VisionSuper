@@ -32,7 +32,7 @@ async def create_workflow(
     result = await db.execute(
         text("""
             INSERT INTO workflow_definitions (name, description, steps_config, is_active)
-            VALUES (:name, :desc, :config::jsonb, :active)
+            VALUES (:name, :desc, CAST(:config AS JSONB), :active)
             RETURNING id, name, description, steps_config, is_active, created_at, updated_at
         """),
         {
@@ -108,7 +108,7 @@ async def update_workflow(
             "steps": [s.model_dump() for s in request.steps],
             "transitions": [t.model_dump(by_alias=True) for t in request.transitions],
         }
-        fields.append("steps_config = :config::jsonb")
+        fields.append("steps_config = CAST(:config AS JSONB)")
         params["config"] = steps_config
 
     if not fields:

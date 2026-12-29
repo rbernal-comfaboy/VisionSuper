@@ -8,7 +8,10 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 
-const TASKS_API = "/api/v1/tasks";
+// `api` (lib/api.ts) ya tiene baseURL=".../api/v1" -- esta constante duplicaba el prefijo
+// ("/api/v1/api/v1/tasks", 404 siempre). Por eso la Bandeja aparecia vacia incluso despues de
+// corregir el backend (#9): el frontend nunca habia logrado llegar al endpoint real.
+const TASKS_API = "/tasks";
 
 const STATE_LABELS: Record<string, string> = {
   BORRADOR: "Borrador",
@@ -33,6 +36,7 @@ export default function TasksPage() {
   const [success, setSuccess] = useState("");
   const [selectedTask, setSelectedTask] = useState<any>(null);
   const [observations, setObservations] = useState("");
+  const [tab, setTab] = useState<"mine" | "role" | "all">("all");
 
   const loadTasks = async () => {
     setLoading(true);
@@ -54,6 +58,11 @@ export default function TasksPage() {
     setError("");
     setSuccess("");
     try {
+      if (targetState === "DEVUELTO" && !observations.trim()) {
+        setError("Para devolver un reporte debe indicar el motivo en las observaciones.");
+        setActionLoading(null);
+        return;
+      }
       await api.post(`${TASKS_API}/${reportId}/transition`, null, {
         params: { target_state: targetState, observations },
       });
@@ -97,15 +106,40 @@ export default function TasksPage() {
         </div>
       )}
 
-      {tasks.length === 0 ? (
-        <div className="text-center py-16 bg-white rounded-xl border border-slate-200">
-          <Inbox className="w-12 h-12 mx-auto text-slate-300 mb-3" />
-          <p className="text-slate-500 font-medium">No hay tareas pendientes</p>
-          <p className="text-slate-400 text-sm mt-1">Todos los reportes estan al dia</p>
-        </div>
-      ) : (
+      {/* Pestanas Eje 3 #17: antes la Bandeja era una lista plana y cada aprobador tenia que
+          adivinar cuales le correspondian a el (asignado) vs. a su rol en general. */}
+      <div className="flex gap-1 border-b border-slate-200">
+        {([
+          ["all", "Todas", tasks.length],
+          ["mine", "Asignadas a mi", tasks.filter((t) => t.is_mine).length],
+          ["role", "Disponibles para mi rol", tasks.filter((t) => !t.is_mine).length],
+        ] as const).map(([key, label, count]) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
+              tab === key ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-700"
+            }`}
+          >
+            {label} <span className="text-xs text-slate-400">({count})</span>
+          </button>
+        ))}
+      </div>
+
+      {(() => {
+        const visibleTasks = tasks.filter((t) => tab === "all" || (tab === "mine" ? t.is_mine : !t.is_mine));
+        if (visibleTasks.length === 0) {
+          return (
+            <div className="text-center py-16 bg-white rounded-xl border border-slate-200">
+              <Inbox className="w-12 h-12 mx-auto text-slate-300 mb-3" />
+              <p className="text-slate-500 font-medium">No hay tareas pendientes en esta vista</p>
+              <p className="text-slate-400 text-sm mt-1">Todos los reportes estan al dia</p>
+            </div>
+          );
+        }
+        return (
         <div className="space-y-3">
-          {tasks.map((task) => (
+          {visibleTasks.map((task) => (
             <div key={task.report_id} className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
@@ -118,6 +152,11 @@ export default function TasksPage() {
                     <span>Periodo: {task.period}</span>
                     <span>Estado: <span className="font-medium text-slate-700">{STATE_LABELS[task.status] || task.status}</span></span>
                     {task.created_by && <span>Creado por: {task.created_by}</span>}
+                    {task.assigned_to_name && (
+                      <span className={task.is_mine ? "font-medium text-indigo-700" : ""}>
+                        Asignado a: {task.is_mine ? "mi" : task.assigned_to_name}
+                      </span>
+                    )}
                   </div>
                   {task.signing_method && (
                     <div className="mt-2 flex items-center gap-2">
@@ -163,7 +202,12 @@ export default function TasksPage() {
                     })}
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Observaciones</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Observaciones
+                      {task.available_actions?.some((a: any) => a.target_state === "DEVUELTO") && (
+                        <span className="ml-1 text-amber-600 font-normal">(obligatorio si devuelve el reporte)</span>
+                      )}
+                    </label>
                     <textarea value={observations} onChange={(e) => setObservations(e.target.value)}
                       rows={2} className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                       placeholder="Notas opcionales..." />
@@ -173,7 +217,8 @@ export default function TasksPage() {
             </div>
           ))}
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

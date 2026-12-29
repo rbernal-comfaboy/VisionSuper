@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import String, Boolean, Integer, ForeignKey, DateTime, Text
+from sqlalchemy import String, Boolean, Integer, ForeignKey, DateTime, Text, LargeBinary
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 import json
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -17,8 +17,27 @@ class MasterHomologation(Base):
     category: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     source_code: Mapped[str] = mapped_column(String(100), nullable=False)
     target_code: Mapped[str] = mapped_column(String(100), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(255))
+    description: Mapped[Optional[str]] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, onupdate=datetime.utcnow)
+
+
+class ReferenceTable(Base):
+    """Metadata de una tabla de referencia/dominio de la Circular 08 SSF (Eje 5): a que tabla
+    numerada del anexo tecnico corresponde una 'category' de MasterHomologation, su titulo
+    legible, si es una lista de validez ('validacion', source_code==target_code tipicamente)
+    o una homologacion real que traduce un codigo a otro ('homologacion'), y si es especifica
+    de un anexo/reporte en particular."""
+
+    __tablename__ = "reference_tables"
+
+    category: Mapped[str] = mapped_column(String(100), primary_key=True)
+    table_number: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), default="validacion")
+    anexo_report_code: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, onupdate=datetime.utcnow)
 
@@ -52,10 +71,15 @@ class GeneratedReportRepository(Base):
     workflow_definition_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("workflow_definitions.id"))
     created_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     locked_by_admin_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id"))
+    assigned_to_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     reported_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, onupdate=datetime.utcnow)
+    # Estructuras que la Circular pide en PDF (actas, certificaciones...), migracion 027.
+    pdf_content: Mapped[Optional[bytes]] = mapped_column(LargeBinary, deferred=True)
+    pdf_filename: Mapped[Optional[str]] = mapped_column(String(255))
 
     template_report: Mapped["TemplateReport"] = relationship("TemplateReport")
     created_by: Mapped["User"] = relationship("User", foreign_keys=[created_by_id])
     locked_by_admin: Mapped[Optional["User"]] = relationship("User", foreign_keys=[locked_by_admin_id])
+    assigned_to: Mapped[Optional["User"]] = relationship("User", foreign_keys=[assigned_to_id])

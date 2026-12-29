@@ -158,7 +158,7 @@ async def save_audit_log(
                  user_id, user_name, """ + METADATA_COL + """, ip_address)
             VALUES
                 (:rid, :action, :prev, :new,
-                 :uid, :uname, :meta::jsonb, :ip)
+                 :uid, :uname, CAST(:meta AS JSONB), :ip)
             RETURNING id, report_id, action, previous_status, new_status,
                       user_id, user_name, """ + METADATA_COL + """, ip_address, created_at
         """),

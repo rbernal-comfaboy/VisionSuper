@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "VisionSuper - Plataforma Enterprise",
+  title: "VisionSSF - Plataforma Enterprise",
   description:
     "Plataforma Enterprise de Captura, Gobernanza y Reportes Regulados - Supersubsidio",
 };
